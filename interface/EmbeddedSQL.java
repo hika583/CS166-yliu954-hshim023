@@ -258,7 +258,10 @@ public class EmbeddedSQL {
    
    public static void Query1(EmbeddedSQL esql){
       try{
-         String query = "SELECT *, (SELECT COUNT(*) FROM catalog C WHERE S.sid = C.sid) FROM suppliers S, catalog C WHERE S.sid = C.sid";
+         String query = "SELECT AVG(A.grade) FROM assign A WHERE A.id = ";
+         System.out.print("\tEnter assignment id: ");
+         String input = in.readLine();
+         query += input;
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -269,7 +272,40 @@ public class EmbeddedSQL {
 
    public static void Query2(EmbeddedSQL esql){
       try{
-         String query = "SELECT *, (SELECT COUNT(*) FROM catalog C WHERE S.sid = C.sid) FROM suppliers S GROUP BY sid HAVING (SELECT COUNT(*) FROM catalog C WHERE S.sid = C.sid) > 2";
+         String query = "SELECT SUM(A.grade * AM.weight)::numeric / SUM(AM.weight) " +
+                       "FROM assign A " +
+                       "JOIN assignment AM " +
+                       "  ON A.pid = AM.pid " +
+                       " AND A.cid = AM.cid " +
+                       " AND A.sectionnumber = AM.sectionnumber " +
+                       " AND A.term = AM.term " +
+                       " AND A.id = AM.id " +
+                       "WHERE A.sid = ";
+
+        System.out.print("\tEnter student sid: ");
+        String input1 = in.readLine();
+        query += input1;
+
+        query += " AND A.pid = ";
+        System.out.print("\tEnter professor pid: ");
+        String input2 = in.readLine();
+        query += input2;
+
+        query += " AND A.cid = ";
+        System.out.print("\tEnter course cid: ");
+        String input3 = in.readLine();
+        query += input3;
+
+        query += " AND A.sectionnumber = ";
+        System.out.print("\tEnter course section number: ");
+        String input4 = in.readLine();
+        query += input4;
+
+        query += " AND A.term = '";
+        System.out.print("\tEnter course term: ");
+        String input5 = in.readLine();
+        query += input5 + "'";
+        query += " AND A.grade IS NOT NULL";
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -280,7 +316,10 @@ public class EmbeddedSQL {
 
    public static void Query3(EmbeddedSQL esql){
       try{
-         String query = "SELECT sname, (SELECT COUNT(*) FROM catalog C WHERE S.sid = C.sid) FROM suppliers S WHERE NOT EXISTS (SELECT * FROM catalog C, parts P WHERE S.sid = C.sid AND C.pid = P.pid AND P.color != 'Green')";
+         String query = "SELECT S.unitRequirement - (SELECT SUM(C.unit) as total_units FROM enroll E JOIN course C ON E.cid = C.cid) FROM student S WHERE S.sid = ";
+         System.out.print("\tEnter student sid: ");
+         String input = in.readLine();
+         query += input;
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -291,7 +330,15 @@ public class EmbeddedSQL {
 
    public static void Query4(EmbeddedSQL esql){
       try{
-         String query = "SELECT sname, (SELECT MAX(C.cost) FROM catalog C, parts P WHERE S.sid = C.sid) FROM suppliers S WHERE EXISTS (SELECT * FROM catalog C, parts P WHERE S.sid = C.sid AND C.pid = P.pid AND P.color = 'Red') AND EXISTS (SELECT * FROM catalog C2, parts P2 WHERE S.sid = C2.sid AND C2.pid = P2.pid AND P2.color = 'Green')";
+         String query = "SELECT S.sid, S.name " +
+                        "FROM student S " +
+                        "WHERE NOT EXISTS (" +
+                           "SELECT * " +
+                           "FROM teach T " +
+                           "WHERE T.dept = S.dept AND NOT EXISTS (" +
+                              "SELECT * " +
+                              "FROM enroll E " +
+                              "WHERE E.sid = S.sid AND E.cid = T.cid))";
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -302,10 +349,30 @@ public class EmbeddedSQL {
 
    public static void Query5(EmbeddedSQL esql){
       try{
-         String query = "SELECT pname FROM suppliers S, catalog C, parts P WHERE S.sid = C.sid AND C.pid = P.pid AND C.cost < ";
-         System.out.print("\tEnter cost: $");
+         String query = "SELECT S.sid, S.name, A.grade " +
+                        "FROM student S " +
+                        "JOIN assign A ON S.sid = A.sid " +
+                        "WHERE A.pid = ";
+                        
+         System.out.print("\tEnter professor pid: ");
          String input = in.readLine();
-         query += input;
+         query += input + " AND A.cid = ";
+
+         System.out.print("\tEnter course cid: ");
+         String input2 = in.readLine();
+         query += input2 + " AND A.sectionnumber = ";
+
+         System.out.print("\tEnter course section number: ");
+         String input3 = in.readLine();
+         query += input3 + " AND A.term = '";
+
+         System.out.print("\tEnter course term: ");
+         String input4 = in.readLine();
+         query += input4 + "' AND A.id = ";
+
+         System.out.print("\tEnter assignment id: ");
+         String input5 = in.readLine();
+         query += input5 + " AND A.grade IS NOT NULL ORDER BY A.grade DESC";
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -316,8 +383,8 @@ public class EmbeddedSQL {
 
    public static void Query6(EmbeddedSQL esql){
       try{
-         String query = "SELECT address FROM suppliers S, catalog C, parts P WHERE S.sid = C.sid AND C.pid = P.pid AND P.pname = '";
-         System.out.print("\tEnter part name: ");
+         String query = "SELECT P.pid, P.name FROM professor P JOIN worksIn W ON P.pid = W.pid JOIN department D ON W.did = D.did WHERE D.name = '";
+         System.out.print("\tEnter department name: ");
          String input = in.readLine();
          query += input + "'";
 
