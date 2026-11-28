@@ -178,13 +178,13 @@ public class EmbeddedSQL {
             // These are sample SQL statements
             System.out.println("MAIN MENU");
             System.out.println("---------");
-            System.out.println("0. Find the pid of parts with cost lower than $_____ (example)");
-            System.out.println("1. Find the total number of parts supplied by each supplier");
-            System.out.println("2. Find the total number of parts supplied by each supplier who supplies at least 3 parts");
-            System.out.println("3. For every supplier that supplies only green parts, print the name of the supplier and the total number of parts that he supplies");
-            System.out.println("4. For every supplier that supplies green part and red part, print the name and the price of the most expensive part that he supplies"); 
-            System.out.println("5. Find the name of parts with cost lower than $_____");
-            System.out.println("6. Find the address of the suppliers who supply _____________ (pname)");
+            System.out.println("0. Insert new record");
+            System.out.println("1. Find average grade of assignments with assignment id");
+            System.out.println("2. Find current grade of a student for a course");
+            System.out.println("3. Find the remaining unit requirements for a student");
+            System.out.println("4. Find students that took all courses in their department"); 
+            System.out.println("5. List the students grade from highest to lowest of an assignment");
+            System.out.println("6. Find all professors who work in a department");
             System.out.println("9. < EXIT");
 
             switch (readChoice()){
@@ -244,13 +244,322 @@ public class EmbeddedSQL {
 
    public static void QueryExample(EmbeddedSQL esql){
       try{
-         String query = "SELECT * FROM Catalog WHERE cost < ";
-         System.out.print("\tEnter cost: $");
-         String input = in.readLine();
-         query += input;
+         System.out.println("\t--- Insert Record ---");
+         System.out.println("\t1. professor");
+         System.out.println("\t2. course");
+         System.out.println("\t3. department");
+         System.out.println("\t4. worksin");
+         System.out.println("\t5. student");
+         System.out.println("\t6. teach");
+         System.out.println("\t7. assignment");
+         System.out.println("\t8. enroll");
+         System.out.println("\t9. < EXIT");
+         System.out.print("\tEnter table choice (1-9): ");
+         int choice = Integer.parseInt(in.readLine().trim());
 
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
+         String query = "";
+         switch (choice) {
+            // professor
+            case 1: { 
+               System.out.print("\tEnter professor pid: ");
+               String pid = in.readLine();
+               System.out.print("\tEnter professor name: ");
+               String name = in.readLine();
+
+               String check = "SELECT 1 FROM professor WHERE pid = " + pid;
+               int result = esql.executeQuery(check);
+               if (result > 0) {
+                  System.out.println("\tError: A professor with pid " + pid + " already exists.");
+                  query = null;
+               } 
+               else {
+                  query = "INSERT INTO professor (pid, name) VALUES (" + pid + ", '" + name + "')";
+               }
+               break;
+            }
+            // course
+            case 2: {
+               System.out.print("\tEnter course cid: ");
+               String cid = in.readLine();
+               System.out.print("\tEnter course number: ");
+               String coursenumber = in.readLine();
+               System.out.print("\tEnter course units: ");
+               String unit = in.readLine();
+
+               String check = "SELECT 1 FROM course WHERE cid = " + cid;
+               int result = esql.executeQuery(check);
+               if (result > 0) {
+                  System.out.println("\tError: A course with cid " + cid + " already exists.");
+                  query = null;
+               } 
+               else {
+                  query = "INSERT INTO course (cid, coursenumber, unit) VALUES (" + cid + ", " + coursenumber + ", " + unit + ")";
+               }
+               break;
+            }
+            // department
+            case 3: {
+               System.out.print("\tEnter department did: ");
+               String did = in.readLine();
+               System.out.print("\tEnter department name: ");
+               String name = in.readLine();
+               System.out.print("\tEnter department manager's pid: ");
+               String manageBy = in.readLine();
+
+               String check1 = "SELECT 1 FROM department WHERE did = " + did;
+               String check2 = "SELECT 1 FROM department WHERE LOWER(name) = LOWER('" + name + "')";
+               String check3 = "SELECT 1 FROM professor WHERE pid = " + manageBy;
+               if (esql.executeQuery(check1) > 0) {
+                  System.out.println("\tError: A department with did " + did + " already exists.");
+                  query = null;
+               } 
+               else if (esql.executeQuery(check2) > 0) {
+                  System.out.println("\tError: A department named '" + name + "' already exists.");
+                  query = null;
+               }
+               else if (esql.executeQuery(check3) == 0) {
+                  System.out.println("\tError: Manager professor with pid " + manageBy + " does not exist.");
+                  query = null;
+               }
+               else {
+                  boolean prevAutoCommit = esql._connection.getAutoCommit();
+                  try {
+                     esql._connection.setAutoCommit(false);
+
+                     String dept = "INSERT INTO department (did, name, manageby) VALUES (" +
+                                    did + ", '" + name + "', " + manageBy + ")";
+                     esql.executeUpdate(dept);
+
+                     String worksin = "INSERT INTO worksin (pid, did) VALUES (" + manageBy + ", " + did + ")";
+                     esql.executeUpdate(worksin);
+
+                     esql._connection.commit();
+                  } catch (Exception txEx) {
+                     esql._connection.rollback();
+                     throw txEx;
+                  } finally {
+                     esql._connection.setAutoCommit(prevAutoCommit);
+                  }
+                  query = null;
+               }
+               break;
+            }
+            // works in
+            case 4: {
+               System.out.print("\tEnter professor pid: ");
+               String pid = in.readLine();
+               System.out.print("\tEnter department did: ");
+               String did = in.readLine();
+
+               String check1 = "SELECT 1 FROM worksin WHERE pid = " + pid + " AND did = " + did;
+               String check2 = "SELECT 1 FROM professor WHERE pid = " + pid;
+               String check3 = "SELECT 1 FROM department WHERE did = " + did;
+               if (esql.executeQuery(check1) > 0) {
+                  System.out.println("\tError: This professor already works in this department.");
+                  query = null;
+               } 
+               else if (esql.executeQuery(check2) == 0){
+                  System.out.println("\tError: A professor with pid " + pid + " does not exists.");
+                  query = null;
+               }
+               else if (esql.executeQuery(check3) == 0){
+                  System.out.println("\tError: A department with did " + did + " does not exists.");
+                  query = null;
+               }
+               else {
+                  query = "INSERT INTO worksin (pid, did) VALUES (" + pid + ", " + did + ")";
+               }
+               break;
+            }
+            // student
+            case 5: {
+               System.out.print("\tEnter student sid: ");
+               String sid = in.readLine();
+               System.out.print("\tEnter student name: ");
+               String name = in.readLine();
+               System.out.print("\tEnter department did: ");
+               String dept = in.readLine();
+               System.out.print("\tEnter units requirement: ");
+               String unitRequirement = in.readLine();
+
+               String check1 = "SELECT 1 FROM student WHERE sid = " + sid;
+               String check2 = "SELECT 1 FROM department WHERE did = " + dept;
+               if (esql.executeQuery(check1) > 0) {
+                  System.out.println("\tError: A student with sid " + sid + " already exists.");
+                  query = null;
+               } 
+               else if (esql.executeQuery(check2) == 0) {
+                  System.out.println("\tError: A department with did " + dept + " does not exists.");
+                  query = null;
+               }
+               else {
+                  query = "INSERT INTO student (sid, name, dept, unitrequirement) VALUES (" + sid + ", '" + name + "', " + dept + ", " + unitRequirement + ")";
+               }
+               break;
+            }
+            // teach
+            case 6: {
+               System.out.print("\tEnter professor pid: ");
+               String pid = in.readLine();
+               System.out.print("\tEnter course cid: ");
+               String cid = in.readLine();
+               System.out.print("\tEnter course section number: ");
+               String sectionnumber = in.readLine();
+               System.out.print("\tEnter term: ");
+               String term = in.readLine();
+               System.out.print("\tEnter department did: ");
+               String dept = in.readLine();
+
+               String check1 = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
+               String check2 = "SELECT 1 FROM course WHERE cid = " + cid;
+               String check3 = "SELECT 1 FROM department WHERE did = " + dept;
+               String check4 = "SELECT 1 FROM worksin WHERE pid = " + pid + " AND did = " + dept;
+               if (esql.executeQuery(check1) > 0) {
+                  System.out.println("\tError: A course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " already exists.");
+                  query = null;
+               } 
+               else if (esql.executeQuery(check2) == 0){
+                  System.out.println("\tError: A course with cid " + cid + " does not exists.");
+                  query = null;
+               }
+               else if (esql.executeQuery(check3) == 0){
+                  System.out.println("\tError: A department with did " + dept + " does not exists.");
+                  query = null;
+               }
+               else if (esql.executeQuery(check4) == 0){
+                  System.out.println("\tError: The professor with pid " + pid + " does not work in the department with did " + dept + ".");
+                  query = null;
+               }
+               else {
+                  query = "INSERT INTO teach (pid, cid, sectionnumber, term, dept) VALUES (" + pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + dept + ")";
+               }
+               break;
+            }
+            // assignment
+            case 7: {
+               System.out.print("\tEnter professor pid: ");
+               String pid = in.readLine();
+               System.out.print("\tEnter course cid: ");
+               String cid = in.readLine();
+               System.out.print("\tEnter course section number: ");
+               String sectionnumber = in.readLine();
+               System.out.print("\tEnter term: ");
+               String term = in.readLine();
+               System.out.print("\tEnter assignment id: ");
+               String id = in.readLine();
+               System.out.print("\tEnter assignment weight: ");
+               String weight = in.readLine();  
+               System.out.print("\tEnter assignment due date: ");
+               String duedate = in.readLine(); 
+               String dueSql = duedate.trim().isEmpty() ? "NULL" : "'" + duedate.trim() + "'";           
+
+               String check1 = "SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND id = " + id;
+               String check2 = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
+               if (esql.executeQuery(check1) > 0) {
+                  System.out.println("\tError: An assignment with id " + id + " in the course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " already exists.");
+                  query = null;
+               } 
+               else if (esql.executeQuery(check2) == 0){
+                  System.out.println("\tError: The course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " in the term " + term + " does not exists.");
+                  query = null;
+               }
+               else {
+                  query = "INSERT INTO assignment (pid, cid, sectionnumber, term, id, weight, duedate) VALUES (" + pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + id + ", " + weight + ", " + dueSql + ")";
+                  esql.executeUpdate(query);
+
+                  
+                  String enroll = "SELECT sid FROM enroll WHERE pid = " + pid +
+                                    " AND cid = " + cid +
+                                    " AND sectionnumber = " + sectionnumber +
+                                    " AND term = '" + term + "'";
+
+                  java.util.List<String> studentIds = new java.util.ArrayList<>();
+                  try (java.sql.Statement stmt = esql._connection.createStatement();
+                     java.sql.ResultSet rs = stmt.executeQuery(enroll)) {
+                     while (rs.next()) {
+                        studentIds.add(rs.getString("sid"));
+                     }
+                  }
+
+                  int assignedCount = 0;
+                  for (String sid : studentIds) {
+                     String assign = "INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) VALUES (" +
+                                       pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + id + ", " + sid + ", NULL, NULL)";
+                     esql.executeUpdate(assign);
+                     assignedCount++;
+                  }
+                  System.out.println("\tAssigned to " + assignedCount + " enrolled student(s).");
+                  query = null;
+               }
+               break;
+            }
+            // enroll
+            case 8: {
+               System.out.print("\tEnter professor pid: ");
+               String pid = in.readLine();
+               System.out.print("\tEnter course cid: ");
+               String cid = in.readLine();
+               System.out.print("\tEnter course section number: ");
+               String sectionnumber = in.readLine();
+               System.out.print("\tEnter term: ");
+               String term = in.readLine();
+               System.out.print("\tEnter student sid: ");
+               String sid = in.readLine();
+           
+               String check1 = "SELECT 1 FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND sid = " + sid;
+               String check2 = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
+               String check3 = "SELECT 1 FROM student WHERE sid = " + sid;
+               if (esql.executeQuery(check1) > 0) {
+                  System.out.println("\tError: A student with sid " + sid + " is already enrolled in the course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + ".");
+                  query = null;
+               } 
+               else if (esql.executeQuery(check2) == 0){
+                  System.out.println("\tError: The course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " in the term " + term + " does not exists.");
+                  query = null;
+               }
+               else if (esql.executeQuery(check3) == 0) {
+                  System.out.println("\tError: A student with sid " + sid + " does not exists.");
+                  query = null;
+               }
+               else {
+                  query = "INSERT INTO enroll (pid, cid, sectionnumber, term, sid) VALUES (" + pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + sid + ")";
+                  esql.executeUpdate(query);
+
+                  String assignment = "SELECT id FROM assignment WHERE pid = " + pid +
+                                       " AND cid = " + cid +
+                                       " AND sectionnumber = " + sectionnumber +
+                                       " AND term = '" + term + "'";
+
+                  java.util.List<String> assignmentIds = new java.util.ArrayList<>();
+                  try (java.sql.Statement stmt = esql._connection.createStatement();
+                     java.sql.ResultSet rs = stmt.executeQuery(assignment)) {
+                     while (rs.next()) {
+                        assignmentIds.add(rs.getString("id"));
+                     }
+                  }
+
+                  int assignedCount = 0;
+                  for (String assignmentId : assignmentIds) {
+                     String assign = "INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) VALUES (" +
+                                       pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " +
+                                       assignmentId + ", " + sid + ", NULL, NULL)";
+                     esql.executeUpdate(assign);
+                     assignedCount++;
+                  }
+                  System.out.println("\tAssigned " + assignedCount + " assignment(s) to student " + sid + ".");
+                  query = null;
+               }
+               break;
+            }
+            case 9: {
+               query = null;
+               break;
+            }
+         }
+         if (query != null) {
+            esql.executeUpdate(query);
+            System.out.println ("\tRecord inserted");
+         }
       }catch(Exception e){
          System.err.println (e.getMessage());
       }
@@ -272,48 +581,50 @@ public class EmbeddedSQL {
 
    public static void Query2(EmbeddedSQL esql){
       try{
-         String query = "SELECT SUM(A.grade * AM.weight)::numeric / SUM(AM.weight) " +
-                       "FROM assign A " +
-                       "JOIN assignment AM " +
-                       "ON A.pid = AM.pid " +
-                       "AND A.cid = AM.cid " +
-                       "AND A.sectionnumber = AM.sectionnumber " +
-                       "AND A.term = AM.term " +
-                       "AND A.id = AM.id " +
-                       "JOIN student S ON A.sid = S.sid JOIN professor P ON A.pid = P.pid JOIN course C ON A.cid = C.cid " + 
-                       "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
-                       "JOIN department D ON T.dept = D.did " +
-                       "WHERE S.name = '";
+         String query = "SELECT SUM(A.grade * AM.weight)::numeric / NULLIF(SUM(AM.weight), 0) " +
+               "FROM assign A " +
+               "JOIN assignment AM " +
+               "ON A.pid = AM.pid " +
+               "AND A.cid = AM.cid " +
+               "AND A.sectionnumber = AM.sectionnumber " +
+               "AND A.term = AM.term " +
+               "AND A.id = AM.id " +
+               "JOIN student S ON A.sid = S.sid " +
+               "JOIN professor P ON A.pid = P.pid " +
+               "JOIN course C ON A.cid = C.cid " +
+               "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
+               "JOIN department D ON T.dept = D.did " +
+               "WHERE LOWER(S.name) = LOWER('";
 
-        System.out.print("\tEnter student name: ");
-        String input1 = in.readLine();
-        query += input1 + "'";
+         System.out.print("\tEnter student name: ");
+         String input1 = in.readLine();
+         query += input1 + "')";
 
-        query += " AND P.name = '";
-        System.out.print("\tEnter professor name: ");
-        String input2 = in.readLine();
-        query += input2 + "'";
+         query += " AND LOWER(P.name) = LOWER('";
+         System.out.print("\tEnter professor name: ");
+         String input2 = in.readLine();
+         query += input2 + "')";
 
-        query += " AND D.name = '";
-        System.out.print("\tEnter department name: ");
-        String input6 = in.readLine();
-        query += input6 + "'";
+         query += " AND LOWER(D.name) = LOWER('";
+         System.out.print("\tEnter department name: ");
+         String input6 = in.readLine();
+         query += input6 + "')";
 
-        query += " AND C.coursenumber = ";
-        System.out.print("\tEnter course number: ");
-        String input3 = in.readLine();
-        query += input3;
+         query += " AND C.coursenumber = ";
+         System.out.print("\tEnter course number: ");
+         String input3 = in.readLine();
+         query += input3;
 
-        query += " AND A.sectionnumber = ";
-        System.out.print("\tEnter course section number: ");
-        String input4 = in.readLine();
-        query += input4;
+         query += " AND A.sectionnumber = ";
+         System.out.print("\tEnter course section number: ");
+         String input4 = in.readLine();
+         query += input4;
 
-        query += " AND A.term = '";
-        System.out.print("\tEnter course term: ");
-        String input5 = in.readLine();
-        query += input5 + "'";
-        query += " AND A.grade IS NOT NULL";
+         query += " AND LOWER(A.term) = LOWER('";
+         System.out.print("\tEnter course term: ");
+         String input5 = in.readLine();
+         query += input5 + "')";
+         query += " AND A.grade IS NOT NULL";
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -358,20 +669,22 @@ public class EmbeddedSQL {
    public static void Query5(EmbeddedSQL esql){
       try{
          String query = "SELECT S.sid, S.name, A.grade " +
-                        "FROM student S " +
-                        "JOIN assign A ON S.sid = A.sid JOIN professor P ON P.pid = A.pid JOIN course C ON A.cid = C.cid " +
-                        "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
-                        "JOIN department D ON T.dept = D.did " +
-                        "WHERE P.name = '";
-                        
+               "FROM student S " +
+               "JOIN assign A ON S.sid = A.sid " +
+               "JOIN professor P ON P.pid = A.pid " +
+               "JOIN course C ON A.cid = C.cid " +
+               "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
+               "JOIN department D ON T.dept = D.did " +
+               "WHERE LOWER(P.name) = LOWER('";
+               
          System.out.print("\tEnter professor name: ");
          String input = in.readLine();
-         query += input + "'";
+         query += input + "')";
 
-         query += " AND D.name = '";
+         query += " AND LOWER(D.name) = LOWER('";
          System.out.print("\tEnter department name: ");
          String input6 = in.readLine();
-         query += input6 + "' AND C.coursenumber = ";
+         query += input6 + "') AND C.coursenumber = ";
 
          System.out.print("\tEnter course number: ");
          String input2 = in.readLine();
@@ -379,15 +692,14 @@ public class EmbeddedSQL {
 
          System.out.print("\tEnter course section number: ");
          String input3 = in.readLine();
-         query += input3 + " AND A.term = '";
+         query += input3 + " AND LOWER(A.term) = LOWER('";
 
          System.out.print("\tEnter course term: ");
          String input4 = in.readLine();
-         query += input4 + "' AND A.id = ";
+         query += input4 + "') AND A.id = ";
 
          System.out.print("\tEnter assignment id: ");
          String input5 = in.readLine();
-         query += input5 + " AND A.grade IS NOT NULL ORDER BY A.grade DESC";
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -398,10 +710,10 @@ public class EmbeddedSQL {
 
    public static void Query6(EmbeddedSQL esql){
       try{
-         String query = "SELECT P.pid, P.name FROM professor P JOIN worksIn W ON P.pid = W.pid JOIN department D ON W.did = D.did WHERE D.name = '";
+         String query = "SELECT P.pid, P.name FROM professor P JOIN worksIn W ON P.pid = W.pid JOIN department D ON W.did = D.did WHERE LOWER(D.name) = LOWER('";
          System.out.print("\tEnter department name: ");
          String input = in.readLine();
-         query += input + "'";
+         query += input + "')";
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
