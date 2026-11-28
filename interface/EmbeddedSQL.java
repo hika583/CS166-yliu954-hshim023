@@ -275,24 +275,32 @@ public class EmbeddedSQL {
          String query = "SELECT SUM(A.grade * AM.weight)::numeric / SUM(AM.weight) " +
                        "FROM assign A " +
                        "JOIN assignment AM " +
-                       "  ON A.pid = AM.pid " +
-                       " AND A.cid = AM.cid " +
-                       " AND A.sectionnumber = AM.sectionnumber " +
-                       " AND A.term = AM.term " +
-                       " AND A.id = AM.id " +
-                       "WHERE A.sid = ";
+                       "ON A.pid = AM.pid " +
+                       "AND A.cid = AM.cid " +
+                       "AND A.sectionnumber = AM.sectionnumber " +
+                       "AND A.term = AM.term " +
+                       "AND A.id = AM.id " +
+                       "JOIN student S ON A.sid = S.sid JOIN professor P ON A.pid = P.pid JOIN course C ON A.cid = C.cid " + 
+                       "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
+                       "JOIN department D ON T.dept = D.did " +
+                       "WHERE S.name = '";
 
-        System.out.print("\tEnter student sid: ");
+        System.out.print("\tEnter student name: ");
         String input1 = in.readLine();
-        query += input1;
+        query += input1 + "'";
 
-        query += " AND A.pid = ";
-        System.out.print("\tEnter professor pid: ");
+        query += " AND P.name = '";
+        System.out.print("\tEnter professor name: ");
         String input2 = in.readLine();
-        query += input2;
+        query += input2 + "'";
 
-        query += " AND A.cid = ";
-        System.out.print("\tEnter course cid: ");
+        query += " AND D.name = '";
+        System.out.print("\tEnter department name: ");
+        String input6 = in.readLine();
+        query += input6 + "'";
+
+        query += " AND C.coursenumber = ";
+        System.out.print("\tEnter course number: ");
         String input3 = in.readLine();
         query += input3;
 
@@ -330,9 +338,9 @@ public class EmbeddedSQL {
 
    public static void Query4(EmbeddedSQL esql){
       try{
-         String query = "SELECT S.sid, S.name " +
-                        "FROM student S " +
-                        "WHERE NOT EXISTS (" +
+         String query = "SELECT S.sid, S.name, D.name " +
+                        "FROM student S, department D " +
+                        "WHERE S.dept = D.did AND NOT EXISTS (" +
                            "SELECT * " +
                            "FROM teach T " +
                            "WHERE T.dept = S.dept AND NOT EXISTS (" +
@@ -351,14 +359,21 @@ public class EmbeddedSQL {
       try{
          String query = "SELECT S.sid, S.name, A.grade " +
                         "FROM student S " +
-                        "JOIN assign A ON S.sid = A.sid " +
-                        "WHERE A.pid = ";
+                        "JOIN assign A ON S.sid = A.sid JOIN professor P ON P.pid = A.pid JOIN course C ON A.cid = C.cid " +
+                        "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
+                        "JOIN department D ON T.dept = D.did " +
+                        "WHERE P.name = '";
                         
-         System.out.print("\tEnter professor pid: ");
+         System.out.print("\tEnter professor name: ");
          String input = in.readLine();
-         query += input + " AND A.cid = ";
+         query += input + "'";
 
-         System.out.print("\tEnter course cid: ");
+         query += " AND D.name = '";
+         System.out.print("\tEnter department name: ");
+         String input6 = in.readLine();
+         query += input6 + "' AND C.coursenumber = ";
+
+         System.out.print("\tEnter course number: ");
          String input2 = in.readLine();
          query += input2 + " AND A.sectionnumber = ";
 
