@@ -1339,8 +1339,17 @@ public static void Query9(EmbeddedSQL esql) {
             query = "SELECT S.sid, S.name, A.id FROM assign A, student S WHERE A.sid = S.sid AND A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "' AND A.grade IS NULL AND A.turnindate IS NOT NULL";
             break;
          }
+         case 9:
+            break;
       }
+      if (query != null) {
+         int rowCount = esql.executeQuery(query);
+         System.out.println("Total row(s): " + rowCount);
+      }
+   } catch (Exception e) {
+      System.err.println(e.getMessage());
    }
+   
 }
 
 }//end EmbeddedSQL
