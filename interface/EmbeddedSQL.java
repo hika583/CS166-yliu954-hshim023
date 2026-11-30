@@ -1190,6 +1190,9 @@ public static void Query9(EmbeddedSQL esql) {
       System.out.println("\t2. course (offerings)");
       System.out.println("\t3. department (professors and manager)");
       System.out.println("\t4. student (enrolled courses)");
+      System.out.println("\t5. assignment (ongoing)")
+      System.out.println("\t6. enroll (roster)")
+      System.out.println("\t7. grading")
       System.out.println("\t9. < EXIT");
       System.out.print("\tEnter table choice (1-9): ");
       int choice = Integer.parseInt(in.readLine());
@@ -1205,7 +1208,7 @@ public static void Query9(EmbeddedSQL esql) {
                System.out.println("\tError: A professor with pid " + pid + " does not exist.");
             }
             System.out.println("\t1. Find courses taught by this professor");
-            System.out.println("\t1. Find departments this professor works in");
+            System.out.println("\t2. Find departments this professor works in");
             System.out.print("\tEnter table choice (1-2): ");
             int selection = Integer.parseInt(in.readLine());
 
@@ -1243,7 +1246,7 @@ public static void Query9(EmbeddedSQL esql) {
             }
 
             System.out.println("\t1. List all professors in this department");
-            System.out.println("\t1. List department manager");
+            System.out.println("\t2. List department manager");
             System.out.print("\tEnter table choice (1-2): ");
             int selection = Integer.parseInt(in.readLine());
 
@@ -1257,7 +1260,7 @@ public static void Query9(EmbeddedSQL esql) {
             }
             break;
          }
-         // list enroll
+         // print enroll
          case 4: {
             System.out.print("\tEnter student sid: ");
             String sid = in.readLine();
@@ -1267,6 +1270,73 @@ public static void Query9(EmbeddedSQL esql) {
             }
 
             query = "SELECT * FROM enroll E WHERE E.sid = " + sid;
+            break;
+         }
+         // print assignments
+         case 5: {
+            System.out.print("\tEnter professor pid: ");
+            String pid = in.readLine();
+            System.out.print("\tEnter course cid: ");
+            String cid = in.readLine();
+            System.out.print("\tEnter course section number: ");
+            String sectionnumber = in.readLine();
+            System.out.print("\tEnter term: ");
+            String term = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'") == 0) {
+               System.out.println("\tError: An assignment in this course does not exist.");
+            }
+
+            System.out.println("\t1. List all assignments in this course");
+            System.out.println("\t2. List ongoing assignments");
+            System.out.print("\tEnter table choice (1-2): ");
+            int selection = Integer.parseInt(in.readLine());
+
+            switch (selection) {
+               case 1: {
+                  query = "SELECT * FROM assignment A WHERE A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "'";
+               }
+               case 2: {
+                  java.time.LocalDate currentDate = java.time.LocalDate.now();
+                  query = "SELECT * FROM assignment A WHERE A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "' AND A.duedate >= '" + currentDate + "'";
+               }
+            }
+            break;
+         }
+         // print roster
+         case 6: {
+            System.out.print("\tEnter professor pid: ");
+            String pid = in.readLine();
+            System.out.print("\tEnter course cid: ");
+            String cid = in.readLine();
+            System.out.print("\tEnter course section number: ");
+            String sectionnumber = in.readLine();
+            System.out.print("\tEnter term: ");
+            String term = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'") == 0) {
+               System.out.println("\tError: A roster for this course does not exist.");
+            }
+
+            query = "SELECT S.sid, S.name FROM enroll E, student S WHERE E.sid = S.sid AND E.pid = " + pid + " AND E.cid = " + cid + " AND E.sectionnumber = " + sectionnumber + " AND E.term = '" + term + "'";
+            break;
+         }
+         // list ungraded assignments
+         case 7: {
+            System.out.print("\tEnter professor pid: ");
+            String pid = in.readLine();
+            System.out.print("\tEnter course cid: ");
+            String cid = in.readLine();
+            System.out.print("\tEnter course section number: ");
+            String sectionnumber = in.readLine();
+            System.out.print("\tEnter term: ");
+            String term = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM assign WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND grade IS NULL AND turnindate IS NOT NULL") == 0) {
+               System.out.println("\tError: All turned in assignments for this course are graded.");
+            }
+
+            query = "SELECT S.sid, S.name, A.id FROM assign A, student S WHERE A.sid = S.sid AND A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "' AND A.grade IS NULL AND A.turnindate IS NOT NULL";
             break;
          }
       }
