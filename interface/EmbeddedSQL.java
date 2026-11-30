@@ -1190,9 +1190,9 @@ public static void Query9(EmbeddedSQL esql) {
       System.out.println("\t2. course (offerings)");
       System.out.println("\t3. department (professors and manager)");
       System.out.println("\t4. student (enrolled courses)");
-      System.out.println("\t5. assignment (ongoing)")
-      System.out.println("\t6. enroll (roster)")
-      System.out.println("\t7. grading")
+      System.out.println("\t5. assignment (ongoing)");
+      System.out.println("\t6. enroll (roster)");
+      System.out.println("\t7. grading");
       System.out.println("\t9. < EXIT");
       System.out.print("\tEnter table choice (1-9): ");
       int choice = Integer.parseInt(in.readLine());
