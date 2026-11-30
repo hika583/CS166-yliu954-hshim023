@@ -184,10 +184,11 @@ public class EmbeddedSQL {
             System.out.println("3. Find the remaining unit requirements for a student");
             System.out.println("4. Find students that took all courses in their department"); 
             System.out.println("5. List the students grade from highest to lowest of an assignment");
-            System.out.println("6. Find all professors who work in a department");
+            System.out.println("6. Find assignments student have not turned in");
             System.out.println("7. Update an exisiting record");
             System.out.println("8. Delete an exisiting record");
-            System.out.println("9. < EXIT");
+            System.out.println("9. Search for records");
+            System.out.println("10. < EXIT");
 
             switch (readChoice()){
                case 0: QueryExample(esql); break;
@@ -199,7 +200,8 @@ public class EmbeddedSQL {
                case 6: Query6(esql); break;
                case 7: Query7(esql); break;
                case 8: Query8(esql); break;
-               case 9: keepon = false; break;
+               case 9: Query9(esql); break;
+               case 10: keepon = false; break;
                default : System.out.println("Unrecognized choice!"); break;
             }//end switch
          }//end while
@@ -733,10 +735,10 @@ public class EmbeddedSQL {
 
    public static void Query6(EmbeddedSQL esql){
       try{
-         String query = "SELECT P.pid, P.name FROM professor P JOIN worksIn W ON P.pid = W.pid JOIN department D ON W.did = D.did WHERE LOWER(D.name) = LOWER('";
-         System.out.print("\tEnter department name: ");
+         String query = "SELECT * FROM assign A WHERE A.turnindate = NULL AND A.sid = ";
+         System.out.print("\tEnter student id: ");
          String input = in.readLine();
-         query += input + "')";
+         query += input;
 
          int rowCount = esql.executeQuery(query);
          System.out.println ("total row(s): " + rowCount);
@@ -1178,6 +1180,96 @@ public static void Query8(EmbeddedSQL esql) {
       }
    } catch (Exception e) {
       System.out.println("\tError: " + e.getMessage());
+   }
+}
+
+public static void Query9(EmbeddedSQL esql) {
+   try {
+      System.out.println("\t--- Search Records ---");
+      System.out.println("\t1. professor (courses and departments)");
+      System.out.println("\t2. course (offerings)");
+      System.out.println("\t3. department (professors and manager)");
+      System.out.println("\t4. student (enrolled courses)");
+      System.out.println("\t9. < EXIT");
+      System.out.print("\tEnter table choice (1-9): ");
+      int choice = Integer.parseInt(in.readLine());
+
+      String query = null;
+      switch (choice) {
+         // print courses and departments
+         case 1: {
+            System.out.print("\tEnter professor pid: ");
+            String pid = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM professor WHERE pid = " + pid) == 0) {
+               System.out.println("\tError: A professor with pid " + pid + " does not exist.");
+            }
+            System.out.println("\t1. Find courses taught by this professor");
+            System.out.println("\t1. Find departments this professor works in");
+            System.out.print("\tEnter table choice (1-2): ");
+            int selection = Integer.parseInt(in.readLine());
+
+            switch (selection) {
+               case 1: {
+                  query = "SELECT * FROM teach T WHERE T.pid = " + pid;
+               }
+               case 2: {
+                  query = "SELECT D.name FROM worksin W, department D WHERE W.pid = " + pid;
+               }
+            }
+            break;
+         }
+         // print offerings
+         case 2: {
+            System.out.print("\tEnter course cid: ");
+            String cid = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM course WHERE cid = " + cid) == 0) {
+               System.out.println("\tError: A course with cid " + cid + " does not exist.");
+            }
+            System.out.print("\tEnter term to find courses offered: ");
+            String term = in.readLine();
+
+            query = "SELECT * FROM teach T WHERE T.cid = " + cid + " AND term = '" + term + "'";
+            break;
+         }
+         // print professors and manager
+         case 3: {
+            System.out.print("\tEnter department did: ");
+            String did = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM department WHERE did = " + did) == 0) {
+               System.out.println("\tError: A department with did " + did + " does not exist.");
+            }
+
+            System.out.println("\t1. List all professors in this department");
+            System.out.println("\t1. List department manager");
+            System.out.print("\tEnter table choice (1-2): ");
+            int selection = Integer.parseInt(in.readLine());
+
+            switch (selection) {
+               case 1: {
+                  query = "SELECT P.pid, P.name FROM worksin W, professor P WHERE W.did = " + did;
+               }
+               case 2: {
+                  query = "SELECT P.pid, P.name FROM worksin W, professor P WHERE W.did = " + did + " AND manageby = P.pid" ;
+               }
+            }
+            break;
+         }
+         // list enroll
+         case 4: {
+            System.out.print("\tEnter student sid: ");
+            String sid = in.readLine();
+
+            if (esql.executeQuery("SELECT 1 FROM student WHERE sid = " + sid) == 0) {
+               System.out.println("\tError: A student with sid " + sid + " does not exist.");
+            }
+
+            query = "SELECT * FROM enroll E WHERE E.sid = " + sid;
+            break;
+         }
+      }
    }
 }
 
