@@ -1,0 +1,484 @@
+Pager usage is off.
+DO
+PREPARE
+PREPARE
+BEFORE Q5 warmup
+                                                                QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1510.06..1512.50 rows=979 width=31) (actual time=1.896..1.921 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=1017
+   ->  Hash Join  (cost=31.92..1461.42 rows=979 width=31) (actual time=0.235..1.713 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=1011
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..1427.34 rows=979 width=10) (actual time=0.058..1.391 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Buffers: shared hit=1002
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.169..0.169 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.005..0.063 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=151
+ Planning Time: 0.377 ms
+ Execution Time: 1.973 ms
+(19 rows)
+
+BEFORE Q6 warmup
+                                                                         QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1633.42..1633.46 rows=15 width=30) (actual time=1.001..1.002 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=816
+   ->  Nested Loop Left Join  (cost=0.72..1633.13 rows=15 width=30) (actual time=0.317..0.984 rows=26 loops=1)
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=813
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.259..0.362 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.003..0.011 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.002..0.002 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.005..0.005 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..8.07 rows=1 width=34) (actual time=0.003..0.003 rows=1 loops=200)
+               Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (id = am.id) AND (sid = 501))
+               Buffers: shared hit=790
+ Planning:
+   Buffers: shared hit=124
+ Planning Time: 0.340 ms
+ Execution Time: 1.018 ms
+(28 rows)
+
+BEFORE Q5 measured 1
+                                                                QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1510.06..1512.50 rows=979 width=31) (actual time=0.823..0.845 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=1011
+   ->  Hash Join  (cost=31.92..1461.42 rows=979 width=31) (actual time=0.163..0.666 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=1011
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..1427.34 rows=979 width=10) (actual time=0.009..0.383 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Buffers: shared hit=1002
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.152..0.153 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.002..0.055 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.075 ms
+ Execution Time: 0.874 ms
+(19 rows)
+
+BEFORE Q6 measured 1
+                                                                         QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1633.42..1633.46 rows=15 width=30) (actual time=0.534..0.535 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=813
+   ->  Nested Loop Left Join  (cost=0.72..1633.13 rows=15 width=30) (actual time=0.033..0.523 rows=26 loops=1)
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=813
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.007..0.092 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.002..0.007 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.002..0.002 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..8.07 rows=1 width=34) (actual time=0.002..0.002 rows=1 loops=200)
+               Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (id = am.id) AND (sid = 501))
+               Buffers: shared hit=790
+ Planning Time: 0.140 ms
+ Execution Time: 0.546 ms
+(26 rows)
+
+BEFORE Q5 measured 2
+                                                                QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1510.06..1512.50 rows=979 width=31) (actual time=0.663..0.685 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=1011
+   ->  Hash Join  (cost=31.92..1461.42 rows=979 width=31) (actual time=0.114..0.511 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=1011
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..1427.34 rows=979 width=10) (actual time=0.008..0.277 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Buffers: shared hit=1002
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.105..0.105 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.002..0.047 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.065 ms
+ Execution Time: 0.713 ms
+(19 rows)
+
+BEFORE Q6 measured 2
+                                                                         QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1633.42..1633.46 rows=15 width=30) (actual time=0.502..0.503 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=813
+   ->  Nested Loop Left Join  (cost=0.72..1633.13 rows=15 width=30) (actual time=0.030..0.495 rows=26 loops=1)
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=813
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.006..0.090 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.002..0.007 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.001..0.001 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..8.07 rows=1 width=34) (actual time=0.002..0.002 rows=1 loops=200)
+               Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (id = am.id) AND (sid = 501))
+               Buffers: shared hit=790
+ Planning Time: 0.124 ms
+ Execution Time: 0.512 ms
+(26 rows)
+
+BEFORE Q5 measured 3
+                                                                QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1510.06..1512.50 rows=979 width=31) (actual time=0.737..0.760 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=1011
+   ->  Hash Join  (cost=31.92..1461.42 rows=979 width=31) (actual time=0.127..0.523 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=1011
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..1427.34 rows=979 width=10) (actual time=0.008..0.268 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Buffers: shared hit=1002
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.116..0.116 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.002..0.048 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.090 ms
+ Execution Time: 0.795 ms
+(19 rows)
+
+BEFORE Q6 measured 3
+                                                                         QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=1633.42..1633.46 rows=15 width=30) (actual time=0.537..0.538 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=813
+   ->  Nested Loop Left Join  (cost=0.72..1633.13 rows=15 width=30) (actual time=0.036..0.528 rows=26 loops=1)
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=813
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.009..0.095 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.003..0.008 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.002..0.002 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Index Scan using assign_pkey on assign a  (cost=0.42..8.07 rows=1 width=34) (actual time=0.002..0.002 rows=1 loops=200)
+               Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (id = am.id) AND (sid = 501))
+               Buffers: shared hit=790
+ Planning Time: 0.136 ms
+ Execution Time: 0.553 ms
+(26 rows)
+
+DEALLOCATE
+DEALLOCATE
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+PREPARE
+PREPARE
+AFTER Q5 warmup
+                                                                        QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=143.19..145.67 rows=992 width=31) (actual time=0.395..0.416 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=10 read=10
+   ->  Hash Join  (cost=31.92..93.82 rows=992 width=31) (actual time=0.131..0.306 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=10 read=10
+         ->  Index Only Scan using assign_grade_ranking_idx on assign a  (cost=0.42..59.70 rows=992 width=10) (actual time=0.023..0.106 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Heap Fetches: 0
+               Buffers: shared hit=1 read=10
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.104..0.104 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.004..0.050 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=54 read=7
+ Planning Time: 0.228 ms
+ Execution Time: 0.525 ms
+(20 rows)
+
+AFTER Q6 warmup
+                                                                           QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=43.95..43.99 rows=15 width=30) (actual time=0.203..0.204 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=25 read=3
+   ->  Hash Left Join  (cost=16.59..43.66 rows=15 width=30) (actual time=0.087..0.193 rows=26 loops=1)
+         Hash Cond: ((am.pid = a.pid) AND (am.cid = a.cid) AND (am.sectionnumber = a.sectionnumber) AND (am.term = a.term) AND (am.id = a.id))
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=25 read=3
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.012..0.104 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.003..0.008 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.003..0.003 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Hash  (cost=11.87..11.87 rows=197 width=34) (actual time=0.053..0.054 rows=190 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 21kB
+               Buffers: shared hit=2 read=3
+               ->  Index Only Scan using assign_student_result_idx on assign a  (cost=0.42..11.87 rows=197 width=34) (actual time=0.012..0.031 rows=190 loops=1)
+                     Index Cond: (sid = 501)
+                     Heap Fetches: 0
+                     Buffers: shared hit=2 read=3
+ Planning:
+   Buffers: shared hit=5
+ Planning Time: 0.194 ms
+ Execution Time: 0.219 ms
+(33 rows)
+
+AFTER Q5 measured 1
+                                                                        QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=143.19..145.67 rows=992 width=31) (actual time=0.342..0.364 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=20
+   ->  Hash Join  (cost=31.92..93.82 rows=992 width=31) (actual time=0.111..0.258 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=20
+         ->  Index Only Scan using assign_grade_ranking_idx on assign a  (cost=0.42..59.70 rows=992 width=10) (actual time=0.011..0.066 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Heap Fetches: 0
+               Buffers: shared hit=11
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.098..0.099 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.002..0.045 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.098 ms
+ Execution Time: 0.391 ms
+(20 rows)
+
+AFTER Q6 measured 1
+                                                                           QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=43.95..43.99 rows=15 width=30) (actual time=0.161..0.162 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=28
+   ->  Hash Left Join  (cost=16.59..43.66 rows=15 width=30) (actual time=0.056..0.154 rows=26 loops=1)
+         Hash Cond: ((am.pid = a.pid) AND (am.cid = a.cid) AND (am.sectionnumber = a.sectionnumber) AND (am.term = a.term) AND (am.id = a.id))
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=28
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.006..0.083 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.002..0.007 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.001..0.001 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Hash  (cost=11.87..11.87 rows=197 width=34) (actual time=0.038..0.038 rows=190 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 21kB
+               Buffers: shared hit=5
+               ->  Index Only Scan using assign_student_result_idx on assign a  (cost=0.42..11.87 rows=197 width=34) (actual time=0.003..0.016 rows=190 loops=1)
+                     Index Cond: (sid = 501)
+                     Heap Fetches: 0
+                     Buffers: shared hit=5
+ Planning Time: 0.149 ms
+ Execution Time: 0.179 ms
+(31 rows)
+
+AFTER Q5 measured 2
+                                                                        QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=143.19..145.67 rows=992 width=31) (actual time=0.349..0.371 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=20
+   ->  Hash Join  (cost=31.92..93.82 rows=992 width=31) (actual time=0.111..0.263 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=20
+         ->  Index Only Scan using assign_grade_ranking_idx on assign a  (cost=0.42..59.70 rows=992 width=10) (actual time=0.010..0.065 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Heap Fetches: 0
+               Buffers: shared hit=11
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.100..0.100 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.002..0.045 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.080 ms
+ Execution Time: 0.398 ms
+(20 rows)
+
+AFTER Q6 measured 2
+                                                                           QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=43.95..43.99 rows=15 width=30) (actual time=0.175..0.176 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=28
+   ->  Hash Left Join  (cost=16.59..43.66 rows=15 width=30) (actual time=0.053..0.168 rows=26 loops=1)
+         Hash Cond: ((am.pid = a.pid) AND (am.cid = a.cid) AND (am.sectionnumber = a.sectionnumber) AND (am.term = a.term) AND (am.id = a.id))
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=28
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.005..0.098 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.001..0.006 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.001..0.001 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Hash  (cost=11.87..11.87 rows=197 width=34) (actual time=0.037..0.037 rows=190 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 21kB
+               Buffers: shared hit=5
+               ->  Index Only Scan using assign_student_result_idx on assign a  (cost=0.42..11.87 rows=197 width=34) (actual time=0.002..0.018 rows=190 loops=1)
+                     Index Cond: (sid = 501)
+                     Heap Fetches: 0
+                     Buffers: shared hit=5
+ Planning Time: 0.137 ms
+ Execution Time: 0.185 ms
+(31 rows)
+
+AFTER Q5 measured 3
+                                                                        QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=143.19..145.67 rows=992 width=31) (actual time=0.348..0.372 rows=990 loops=1)
+   Sort Key: a.grade DESC NULLS LAST, s.sid
+   Sort Method: quicksort  Memory: 77kB
+   Buffers: shared hit=20
+   ->  Hash Join  (cost=31.92..93.82 rows=992 width=31) (actual time=0.111..0.262 rows=990 loops=1)
+         Hash Cond: (a.sid = s.sid)
+         Buffers: shared hit=20
+         ->  Index Only Scan using assign_grade_ranking_idx on assign a  (cost=0.42..59.70 rows=992 width=10) (actual time=0.010..0.065 rows=990 loops=1)
+               Index Cond: ((pid = 1) AND (cid = 1001) AND (sectionnumber = 1) AND (term = '2026-Fall'::text) AND (id = 1))
+               Heap Fetches: 0
+               Buffers: shared hit=11
+         ->  Hash  (cost=19.00..19.00 rows=1000 width=25) (actual time=0.100..0.100 rows=1000 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 65kB
+               Buffers: shared hit=9
+               ->  Seq Scan on student s  (cost=0.00..19.00 rows=1000 width=25) (actual time=0.002..0.046 rows=1000 loops=1)
+                     Buffers: shared hit=9
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.083 ms
+ Execution Time: 0.397 ms
+(20 rows)
+
+AFTER Q6 measured 3
+                                                                           QUERY PLAN
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=43.95..43.99 rows=15 width=30) (actual time=0.154..0.155 rows=26 loops=1)
+   Sort Key: am.term, am.cid, am.sectionnumber, am.pid, am.id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=28
+   ->  Hash Left Join  (cost=16.59..43.66 rows=15 width=30) (actual time=0.051..0.147 rows=26 loops=1)
+         Hash Cond: ((am.pid = a.pid) AND (am.cid = a.cid) AND (am.sectionnumber = a.sectionnumber) AND (am.term = a.term) AND (am.id = a.id))
+         Filter: (a.turnindate IS NULL)
+         Rows Removed by Filter: 174
+         Buffers: shared hit=28
+         ->  Nested Loop  (cost=0.30..24.71 rows=200 width=34) (actual time=0.004..0.079 rows=200 loops=1)
+               Buffers: shared hit=23
+               ->  Seq Scan on assignment am  (cost=0.00..4.00 rows=200 width=30) (actual time=0.001..0.006 rows=200 loops=1)
+                     Buffers: shared hit=2
+               ->  Memoize  (cost=0.30..1.56 rows=1 width=26) (actual time=0.000..0.000 rows=1 loops=200)
+                     Cache Key: am.pid, am.cid, am.sectionnumber, am.term
+                     Cache Mode: logical
+                     Hits: 190  Misses: 10  Evictions: 0  Overflows: 0  Memory Usage: 2kB
+                     Buffers: shared hit=21
+                     ->  Index Only Scan using enroll_pkey on enroll e  (cost=0.29..1.55 rows=1 width=26) (actual time=0.001..0.001 rows=1 loops=10)
+                           Index Cond: ((pid = am.pid) AND (cid = am.cid) AND (sectionnumber = am.sectionnumber) AND (term = am.term) AND (sid = 501))
+                           Heap Fetches: 0
+                           Buffers: shared hit=21
+         ->  Hash  (cost=11.87..11.87 rows=197 width=34) (actual time=0.036..0.037 rows=190 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 21kB
+               Buffers: shared hit=5
+               ->  Index Only Scan using assign_student_result_idx on assign a  (cost=0.42..11.87 rows=197 width=34) (actual time=0.002..0.016 rows=190 loops=1)
+                     Index Cond: (sid = 501)
+                     Heap Fetches: 0
+                     Buffers: shared hit=5
+ Planning Time: 0.131 ms
+ Execution Time: 0.164 ms
+(31 rows)
+
+         indexname         | size
+---------------------------+-------
+ assign_grade_ranking_idx  | 11 MB
+ assign_student_result_idx | 11 MB
+(2 rows)

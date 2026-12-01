@@ -2,6 +2,16 @@
 -- Unquoted names keep the lab-style psql commands simple.
 BEGIN;
 
+DROP TABLE IF EXISTS assign CASCADE;
+DROP TABLE IF EXISTS enroll CASCADE;
+DROP TABLE IF EXISTS assignment CASCADE;
+DROP TABLE IF EXISTS teach CASCADE;
+DROP TABLE IF EXISTS worksin CASCADE;
+DROP TABLE IF EXISTS student CASCADE;
+DROP TABLE IF EXISTS department CASCADE;
+DROP TABLE IF EXISTS course CASCADE;
+DROP TABLE IF EXISTS professor CASCADE;
+
 CREATE TABLE professor (
     pid INTEGER PRIMARY KEY CHECK (pid > 0),
     name TEXT NOT NULL CHECK (name ~ '[^[:space:]]')

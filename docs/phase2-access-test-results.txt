@@ -1,0 +1,27 @@
+PASS: logged-out users cannot read records or run reports
+PASS: first staff account can be created only once
+PASS: wrong passwords and unknown users do not create a session
+PASS: staff login creates the expected session
+PASS: staff creates student accounts with unique usernames
+PASS: account passwords are salted hashes rather than plaintext
+PASS: student session and course list belong to the logged-in student
+PASS: students cannot browse or mutate any record table
+PASS: students cannot create accounts or change grading schemes
+PASS: student grade, units and missing-work reports use their own ID
+PASS: student report IDs cannot be replaced with another student's ID
+PASS: students see an enrolled assignment's aggregate without peer identities
+PASS: student reports do not expose class rankings or department-wide student lists
+PASS: a second student sees only their own ungraded work
+PASS: staff can create, update and delete a record
+PASS: an empty grading scheme cannot be finalized
+PASS: a grading scheme below100 cannot be finalized through either SQL or the application
+PASS: a grading scheme above100 cannot be finalized
+PASS: a grading scheme totaling100 can be finalized
+PASS: finalization freezes assignment inserts updates and deletes in the application
+PASS: database triggers also freeze direct SQL assignment changes
+PASS: finalized schemes still accept grades without changing their weights
+PASS: reopening a scheme allows assignment edits again
+PASS: a failed SQL edit rolls back the surrounding transaction
+PASS: a concurrent assignment edit waits for finalization then rejects the frozen scheme
+PASS: concurrent finalization waits for a weight edit and checks the committed total
+Access integration checks passed: 26

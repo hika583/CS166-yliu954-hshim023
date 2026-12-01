@@ -1,3 +1,8 @@
 .DS_Store
 tmp/
 .pgdata/
+*.class
+interface/build/
+__pycache__/
+output/CS166_Phase2_Final.zip
+output/CS166_Phase2_Final.zip.sha256

@@ -1,0 +1,7 @@
+School-server verification
+
+Both cs166lab and bolt responded to SSH but rejected the available noninteractive authentication.
+Result: Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).
+No remote files, database records, or server settings were changed.
+School-server execution remains unverified until the operator completes school SSH authentication.
+Local PostgreSQL and desktop GUI verification are recorded separately in the test results.
