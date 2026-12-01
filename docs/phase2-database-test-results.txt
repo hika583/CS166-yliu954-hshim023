@@ -1,0 +1,86 @@
+Running Phase 1 checks; all test changes will be rolled back.
+psql:sql/test_constraints.sql:41: NOTICE:  PASS: all nine tables have expected seed counts
+
+psql:sql/test_constraints.sql:44: NOTICE:  PASS: duplicate professor (SQLSTATE 23505)
+
+psql:sql/test_constraints.sql:46: NOTICE:  PASS: duplicate department name (SQLSTATE 23505)
+
+psql:sql/test_constraints.sql:48: NOTICE:  PASS: missing required name (SQLSTATE 23502)
+
+psql:sql/test_constraints.sql:50: NOTICE:  PASS: blank name (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:52: NOTICE:  PASS: whitespace-only name (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:54: NOTICE:  PASS: invalid identifier (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:56: NOTICE:  PASS: missing student department (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:58: NOTICE:  PASS: invalid unit requirement (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:60: NOTICE:  PASS: invalid course units (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:62: NOTICE:  PASS: missing professor membership (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:64: NOTICE:  PASS: manager outside department (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:66: NOTICE:  PASS: teacher outside department (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:68: NOTICE:  PASS: blank term (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:70: NOTICE:  PASS: invalid section number (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:72: NOTICE:  PASS: assignment without section (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:75: NOTICE:  PASS: zero assignment weight (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:78: NOTICE:  PASS: assignment weight above 100 (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:80: NOTICE:  PASS: duplicate enrollment (SQLSTATE 23505)
+
+psql:sql/test_constraints.sql:82: NOTICE:  PASS: enrollment without student (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:84: NOTICE:  PASS: score without assignment (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:86: NOTICE:  PASS: score without matching enrollment (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:88: NOTICE:  PASS: score linked to wrong term (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:90: NOTICE:  PASS: duplicate assignment score (SQLSTATE 23505)
+
+psql:sql/test_constraints.sql:92: NOTICE:  PASS: negative grade (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:94: NOTICE:  PASS: grade above 100 (SQLSTATE 23514)
+
+psql:sql/test_constraints.sql:96: NOTICE:  PASS: delete referenced student (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:99: NOTICE:  PASS: delete referenced assignment (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:101: NOTICE:  PASS: delete manager membership (SQLSTATE 23503)
+
+psql:sql/test_constraints.sql:104: NOTICE:  PASS: same section number in separate terms stays distinct
+
+psql:sql/test_constraints.sql:107: NOTICE:  PASS: one student has multiple scores in one section
+
+psql:sql/test_constraints.sql:112: NOTICE:  PASS: zero is graded; NULL is ungraded
+
+psql:sql/test_constraints.sql:117: NOTICE:  PASS: current grade 86; target 70 needs 54 on remaining work
+
+psql:sql/test_constraints.sql:120: NOTICE:  PASS: completed final grades are 84, 94, and 66
+
+psql:sql/test_constraints.sql:123: NOTICE:  PASS: no incomplete enrollment gets a final grade
+
+psql:sql/test_constraints.sql:127: NOTICE:  PASS: all five sample sections have 100 total assignment weight
+
+psql:sql/test_constraints.sql:133: NOTICE:  PASS: data includes late, ungraded, missing, and tied scores
+
+psql:sql/test_constraints.sql:139: NOTICE:  PASS: draft weight total does not produce a final grade
+
+psql:sql/test_constraints.sql:144: NOTICE:  PASS: overweight scheme does not produce a final grade
+
+psql:sql/test_constraints.sql:157: NOTICE:  PASS: valid insert and update
+
+psql:sql/test_constraints.sql:160: NOTICE:  PASS: delete unreferenced record
+
+psql:sql/test_constraints.sql:166: NOTICE:  PASS: failed grade updates left the original scores intact
+
+All Phase 1 checks passed. Test changes rolled back.
