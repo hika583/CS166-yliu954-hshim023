@@ -93,6 +93,15 @@ See [indexing results](docs/phase2-indexing.md) for the two indexes, actual
 before/after plans and timings, and the commands to repeat the benchmark in a
 new database. Benchmark data is separate from application sample data.
 
+## Report
+
+The combined [Phase 2 report](docs/phase2-report.md) covers the current terminal
+application, schema, query examples, testing evidence, and indexing results.
+It includes the teammate's original ER diagram. The
+[editable Google Doc](https://docs.google.com/document/d/13GHk1SgnthkwQErpTEYQq0RMwA1KPODFfrL5UCJ0jic/edit)
+and [PDF copy](output/pdf/CS166_Phase2_Report.pdf) have the formatted version.
+GUI work remains unfinished.
+
 ## Phase 1
 
 The original report, SQL, data, and teammate diagram remain under `output/` and
