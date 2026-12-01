@@ -10,11 +10,11 @@ November 30, 2026
 
 This project keeps courses, sections, assignments, enrollments, and grades in one PostgreSQL database. Professors can record results and check class performance. Students can check their grades and remaining graduation units.
 
-This version documents the database and Java terminal application. The GUI is still unfinished. The main menu follows the Lab 6 workflow and supports inserting, searching, updating, deleting, and running six reports.
+The Java application now includes a Swing GUI adapted from the instructor-provided IMDbExplorer.java starter. Records supports insert, search, update, and delete across all nine tables. Reports runs the six project queries. The Lab 6 terminal menu is also available.
 
 ### Implementation
 
-interface/EmbeddedSQL.java handles the menus and JDBC calls. PostgreSQL stores all persistent records. The enrollment_grades view calculates current and final grades instead of storing totals that can become outdated. compile.sh builds the Java files and starts the application; there is no Maven dependency.
+GradeExplorer.java builds the Swing forms, tables, and dialogs. GradeDatabase.java handles typed validation and prepared JDBC statements for the GUI. EmbeddedSQL.java keeps the terminal menu. PostgreSQL stores the records, and enrollment_grades calculates current/final grades. compile.sh builds and launches either interface without Maven.
 
 All user values are bound through PreparedStatement. IDs, numbers, dates, and required fields are checked before execution. Duplicate keys, missing parents, blocked deletes, and connection failures return readable errors. A blank optional grade/date becomes NULL; zero stays a recorded grade.
 
@@ -22,7 +22,7 @@ Department creation and deletion use transactions. Adding an assignment or enrol
 
 ### Team contributions
 
-Yilin Liu created the ER diagram and the initial terminal CRUD, search, and six reports in [PR #2](https://github.com/hika583/CS166-yliu954-hshim023/pull/2). Hikaru Shimada handled the Phase 1 database files and the Phase 2 input-safety fixes, error handling, integration testing, indexing analysis, and documentation in [PR #3](https://github.com/hika583/CS166-yliu954-hshim023/pull/3).
+Yilin Liu created the ER diagram and the initial terminal CRUD, search, and six reports in [PR #2](https://github.com/hika583/CS166-yliu954-hshim023/pull/2). Hikaru Shimada handled the Phase 1 database files and the Phase 2 input-safety fixes, error handling, integration testing, indexing analysis, GUI adaptation, and documentation in [PR #3](https://github.com/hika583/CS166-yliu954-hshim023/pull/3).
 
 ## 2. Relational design
 
@@ -93,15 +93,27 @@ sql/sample_data.sql uses fictional names and fixed dates/scores: 3 professors, 3
 
 The extra what-if, target-grade, GPA, distribution, professor-term, and late-submission examples remain in sql/queries.sql. They are standalone psql examples and are not exposed by the six-report application menu.
 
-## 5. Testing
+## 5. GUI
+
+The Records tab has searchable, sortable tables and record forms. Keys stay fixed while editing. Reports runs the six project queries. Requests run in a background worker.
+
+![Records GUI](screenshots/phase2-records.png)
+
+Figure 2. Records tab from the running application.
+
+![Reports GUI](screenshots/phase2-reports.png)
+
+Figure 3. Current-grade report for student 101 in Fall CS166: 86%.
+
+## 6. Testing
 
 Tested locally on November 30, 2026 using PostgreSQL 17.11, JDK 17, and JDBC 42.7.15. Compilation targets Java 8 bytecode; a Java 8 runtime was not tested.
 
-python3 scripts/test_phase2.py creates an isolated temporary PostgreSQL server, loads the sample data, runs the checks, and removes the server afterward. All 42 database checks and all 59 Java integration checks passed. The optional index script also succeeded when applied twice.
+python3 scripts/test_phase2.py --gui creates an isolated temporary PostgreSQL server, loads the data, runs the checks, and removes the server. All 42 database checks, 59 terminal integration checks, and 44 GUI integration checks passed. The index script also succeeded when applied twice.
 
 ![test image](phase2-evidence/test-output.png)
 
-Figure 2. Excerpts from the saved successful test output. Full logs are linked below.
+Figure 4. Excerpts from the saved successful test output. Full logs are linked below.
 
 - Successful operations: all insert/update choices, nine delete paths, every search submenu, and all six reports. Tests check persisted records or captured report results.
 
@@ -109,11 +121,11 @@ Figure 2. Excerpts from the saved successful test output. Full logs are linked b
 
 - Failed transactions: a temporary trigger rejects child result creation during assignment and enrollment insertion. Both parent and child rows roll back. Tests remove fixtures and recheck all nine seed-table counts.
 
-The compiled entrypoint also handles an invalid menu choice, EOF, and a missing database. Course-server helpers and GUI behavior were not tested locally.
+The GUI tests use actual forms, buttons, and dialogs, with independent JDBC assertions. They verify saved data after reopening, responsiveness during a blocked search, and empty results after a failed table switch. The terminal entrypoint handles invalid choices, EOF, and a missing database. Course-server helpers were not tested locally.
 
-Evidence: [Java test output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-java-test-results.txt); [database check output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-database-test-results.txt).
+Evidence: [GUI test output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-gui-test-results.txt); [Java test output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-java-test-results.txt); [database check output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-database-test-results.txt).
 
-## 6. Indexing
+## 7. Indexing
 
 The benchmark uses the exact SQL shapes of reports 5 and 6 with 1,000 fictional students, 10 sections, 200 assignments, 10,000 enrollments, and 198,099 result rows. Fixed SQL formulas generate this separate dataset; no external student data is used.
 
@@ -133,7 +145,7 @@ assign_student_result_idx:
 
 ![plan image](phase2-evidence/index-plans.png)
 
-Figure 3. Excerpts from the first measured EXPLAIN plans. These individual timings differ from the medians above.
+Figure 5. Excerpts from the first measured EXPLAIN plans. These individual timings differ from the medians above.
 
 The ranking index covers the assignment lookup; it still sorts after joining student names. The student-result index replaces repeated assignment-first lookups with one student range scan. Ranking returns the same 990 rows, and missing work returns the same 26 rows.
 
@@ -141,7 +153,7 @@ Each new index uses about 11 MB on this fixture. Inserts and updates now maintai
 
 Evidence: [full EXPLAIN output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-indexing-results.txt); [benchmark setup output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-benchmark-load.txt).
 
-## 7. Setup and remaining work
+## 8. Setup and remaining work
 
 Use JDK 8 or newer and PostgreSQL server/client tools. Local tests used JDK 17. The JDBC JAR is included in interface/lib. If Java is not on PATH, set JAVA_HOME to the JDK folder.
 
@@ -151,15 +163,15 @@ From the repository root, with PostgreSQL running, use a new empty database:
 createdb "${USER}_project_DB"
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/load.sql
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/create_indexes.sql
-PGPORT=5432 ./interface/compile.sh
+PGPORT=5432 ./interface/compile.sh --gui
 ```
 
 PGHOST defaults to localhost; PGPORT defaults to lab port 31280. DB_USER defaults to USER, DB_NAME to ${DB_USER}_project_DB, and PGPASSWORD supplies a password if required. Use PGPORT=5432 for the usual local port. Do not load the schema twice into the same database.
 
-Run the isolated checks:
+Run the isolated checks from a desktop session (omit --gui for terminal/database checks only):
 
 ```sh
-python3 scripts/test_phase2.py
+python3 scripts/test_phase2.py --gui
 ```
 
 Repeat the performance comparison in another empty database:
@@ -174,8 +186,10 @@ The README has the course-server helper commands and JAVA_HOME example. The lab 
 
 ### Remaining work
 
-The required GUI and its workflow tests are still unfinished. Login/role permissions and student-only privacy are not implemented. The final demo needs the GUI, CRUD, reports, an integrity error, and the indexing comparison, with both team members participating. This report covers the current terminal/database work.
+The GUI and its workflow tests are complete locally. Login/role permissions, student-only privacy, and a grading-scheme finalization action are not implemented. The school-server run and final demo still need to be completed. Both team members should demonstrate CRUD, reports, an integrity error, and the indexing comparison.
 
 ### Project files and references
+
+GUI starter: instructor-provided IMDbExplorer.java.
 
 [Repository and setup README](https://github.com/hika583/CS166-yliu954-hshim023/tree/codex/phase2-safety-testing); [original ER diagram](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/output/CS166_Phase1/ER_Diagram.pdf); [Phase 1 schema](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/sql/create_tables.sql); [JDBC driver source and license](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/interface/lib/README.md); [PostgreSQL EXPLAIN documentation](https://www.postgresql.org/docs/17/using-explain.html).

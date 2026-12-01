@@ -1,7 +1,7 @@
 # CS166 Grade Database
 
-Java/JDBC terminal application using the Lab 6 menu workflow. The GUI is still
-a separate Phase 2 task.
+Java Swing/JDBC grade database. The GUI is adapted from the instructor-provided
+`IMDbExplorer.java` starter. The Lab 6 terminal menu is also available.
 
 ## Requirements
 
@@ -9,10 +9,10 @@ a separate Phase 2 task.
 - PostgreSQL. The local tests used PostgreSQL 17.11 and JDK 17.
 - The JDBC driver is included in `interface/lib`; no Maven setup is needed.
 
-On a Mac with Homebrew's JDK 17, use:
+On a Mac with a registered JDK 17 installation, use:
 
 ```sh
-export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 ```
 
 ## Run locally
@@ -23,7 +23,7 @@ From the project folder, with PostgreSQL running:
 createdb "${USER}_project_DB"
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/load.sql
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/create_indexes.sql
-PGPORT=5432 ./interface/compile.sh
+PGPORT=5432 ./interface/compile.sh --gui
 ```
 
 Use an empty database. `load.sql` creates the schema and sample records; it does
@@ -33,6 +33,26 @@ The application uses `PGHOST` (default `localhost`), `PGPORT` (default `31280`
 for the lab), `DB_NAME` (default `${USER}_project_DB`), `DB_USER` (default
 `${USER}`), and `PGPASSWORD` if required. `JDBC_JAR` can select another driver.
 Do not put passwords in source files.
+
+For an unpacked JDK, set `JAVA_HOME` directly to its folder containing `bin/java`
+and `bin/javac` (on macOS, the archive's `Contents/Home`). The GUI needs a desktop
+session. Use `./interface/compile.sh` without arguments for the terminal menu.
+
+## Using the GUI
+
+- **Records:** choose a table and search, or leave search blank to list all rows.
+  Use **New / clear**, fill the fields, then **Add record**.
+- Select a row to edit its non-key fields and **Save changes**. The selected
+  record stays correct after sorting. Key fields are fixed while editing.
+- **Delete record** asks for confirmation. Foreign keys can block deletion.
+  Memberships and enrollments have only key fields; delete and re-add them to
+  change their keys.
+- **Reports:** select one of the six reports, enter its requested IDs/term,
+  and click **Run report**. Results are read-only. Unknown grades/dates are
+  displayed as `(unknown)`; a grade of zero stays zero.
+
+Queries run in a background worker. Controls are disabled while a request is
+running, and errors keep the entered form values so they can be corrected.
 
 ## Run on the CS166 server
 
@@ -52,7 +72,8 @@ reset a retained database. Set `PGPORT` if your assigned lab port differs from
 31280. When finished, use the lab's `stopPostgreDB.sh` helper.
 
 The lab helper commands require the course environment; local validation used
-standard PostgreSQL commands.
+standard PostgreSQL commands. In a desktop session, use `./compile.sh --gui`.
+The terminal command above also works in a text-only SSH session.
 
 ## Menus and reports
 
@@ -77,6 +98,8 @@ executing input as SQL. Assignment/enrollment result creation is transactional.
 
 ```sh
 python3 scripts/test_phase2.py
+# Include the Swing workflow checks from a desktop session:
+python3 scripts/test_phase2.py --gui
 ```
 
 This starts its own temporary PostgreSQL server and database, loads the sample
@@ -96,11 +119,10 @@ new database. Benchmark data is separate from application sample data.
 ## Report
 
 The combined [Phase 2 report](docs/phase2-report.md) covers the current terminal
-application, schema, query examples, testing evidence, and indexing results.
+and GUI application, schema, query examples, testing evidence, and indexing results.
 It includes the teammate's original ER diagram. The
 [editable Google Doc](https://docs.google.com/document/d/13GHk1SgnthkwQErpTEYQq0RMwA1KPODFfrL5UCJ0jic/edit)
 and [PDF copy](output/pdf/CS166_Phase2_Report.pdf) have the formatted version.
-GUI work remains unfinished.
 
 ## Phase 1
 

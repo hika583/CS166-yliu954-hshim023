@@ -3,7 +3,8 @@
 Tested locally on November 30, 2026 with PostgreSQL 17.11, JDK 17, and the
 bundled JDBC 42.7.15 driver. Java is compiled for Java 8 compatibility.
 
-Run `python3 scripts/test_phase2.py` from the project folder. It creates its own
+Run `python3 scripts/test_phase2.py --gui` from a desktop session in the project
+folder. Omit `--gui` for the terminal/database checks only. It creates its own
 temporary database and removes it after testing. The Java test program refuses
 to run without the test-database flag and checks the supplied seed counts
 before changing records.
@@ -13,6 +14,7 @@ before changing records.
 - Schema and sample data loaded successfully.
 - All 42 existing database checks passed.
 - All 59 Java integration checks passed.
+- All 44 Swing GUI integration checks passed.
 - The index script succeeded when applied twice.
 - The compiled main menu handled an invalid choice and closed input.
 - A missing database produced a readable error and a nonzero exit status.
@@ -40,10 +42,27 @@ and term instead of being averaged across unrelated offerings.
 
 ## Evidence
 
+The GUI checks use the real visible application: they select tables/reports,
+fill the forms, click buttons, and handle the actual dialogs on Swing's event
+thread. Independent JDBC queries check saved records. They cover all nine
+tables, all six reports, insert/update/delete paths, read-only tables, NULL/zero
+grades, malformed input, duplicate keys, foreign keys, and sorted composite-key
+selection across two terms.
+
+Additional checks hold a database table lock while confirming the event thread
+stays responsive and buttons are disabled; close/reopen the GUI and verify the
+saved values; then terminate only the GUI connection in the disposable database
+and verify that a failed table switch cannot show the previous table's rows.
+
+[Records capture](screenshots/phase2-records.png) and
+[report capture](screenshots/phase2-reports.png) are rendered from the client
+area of the running application. They do not capture other desktop content.
+
 [Java test output](phase2-java-test-results.txt) and
 [database check output](phase2-database-test-results.txt) contain the actual
-successful run. Full load, console, EOF, and connection-error logs are generated
+successful run. [GUI test output](phase2-gui-test-results.txt) records all 44 GUI
+checks. Full load, console, EOF, and connection-error logs are generated
 under `tmp/phase2-tests/` when the command is run.
 
-The course-server helpers were not executed locally. No GUI or hosted-server
-test is claimed by these results.
+The GUI ran on macOS with a standalone Temurin JDK 17. The course-server helpers
+were not executed locally. Hosted-server and Java 8 runtime tests are not claimed.

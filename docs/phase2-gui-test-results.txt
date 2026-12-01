@@ -1,0 +1,47 @@
+PASS: browse professor
+PASS: browse course
+PASS: browse department
+PASS: browse worksin
+PASS: browse student
+PASS: browse teach
+PASS: browse assignment
+PASS: browse enroll
+PASS: browse assign
+GUI capture saved: docs/screenshots/phase2-records.png
+PASS: search uses the entered text literally
+PASS: GUI stays responsive and disables controls during a blocked search
+PASS: GUI assignment average is scoped to its term
+GUI capture saved: docs/screenshots/phase2-reports.png
+PASS: GUI current grade is weighted and preserves zero and unknown
+PASS: GUI remaining units uses the chosen student
+PASS: GUI all-department-courses report has the expected students
+PASS: GUI assignment ranking orders grades highest first
+PASS: GUI unsubmitted report includes missing result rows
+PASS: GUI rejects malformed report input
+PASS: GUI adds an apostrophe in a professor name
+PASS: GUI adds and updates a course
+PASS: GUI department also creates its manager membership
+PASS: GUI adds a key-only department membership
+PASS: GUI adds and updates a student
+PASS: GUI adds the same section in separate terms
+PASS: GUI assignments accept an unknown due date
+PASS: GUI enrollment creates unknown result placeholders
+PASS: GUI adds a result with blank optional fields
+PASS: GUI sorted selection updates the full composite key
+PASS: GUI data survives closing and reopening the application
+PASS: GUI duplicate key shows an error and keeps the form
+PASS: GUI rejects a missing foreign key
+PASS: GUI rejects malformed IDs and blank required names
+PASS: GUI rejects an invalid grade and calendar date
+PASS: GUI prevents deleting a referenced professor
+PASS: GUI deletes only the selected term's result
+PASS: GUI deletes both fixture assignment rows
+PASS: GUI deletes both fixture enroll rows
+PASS: GUI deletes both fixture teach rows
+PASS: GUI deletes the fixture student
+PASS: GUI deletes a department membership
+PASS: GUI deletes a department and its manager membership
+PASS: GUI deletes the fixture course
+PASS: GUI deletes the fixture professor
+PASS: GUI clears old rows when switching tables after a connection failure
+GUI integration checks passed: 44

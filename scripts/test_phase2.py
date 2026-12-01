@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run Phase 2 checks in a new temporary PostgreSQL database."""
 import os
+import argparse
 import shutil
 import socket
 import subprocess
@@ -12,6 +13,9 @@ LOGS = ROOT / 'tmp/phase2-tests'
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--gui', action='store_true', help='also test the Swing GUI; requires a desktop session')
+    args = parser.parse_args()
     for tool in ['initdb', 'pg_ctl', 'createdb', 'psql']:
         if not shutil.which(tool):
             raise SystemExit(f'{tool} is required on PATH.')
@@ -78,6 +82,9 @@ def main():
         if connection.returncode == 0:
             raise RuntimeError('A failed database connection returned exit status zero.')
         print('PASS: compiled menu, invalid choice, EOF, and connection failure')
+        if args.gui:
+            gui_tests = run(['sh', 'interface/compile.sh', '--gui-test'], 'gui-tests.txt', timeout=240)
+            print(gui_tests.stdout)
         print('All Phase 2 checks passed. Logs: tmp/phase2-tests/')
     finally:
         if started:
