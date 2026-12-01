@@ -1,0 +1,60 @@
+PASS: assignment average is scoped to a section and term
+PASS: current grade uses only graded assignment weight
+PASS: current grade preserves zero and unknown
+PASS: remaining units belongs to the selected student
+PASS: all-department-courses report selects the expected students
+PASS: assignment ranking executes and orders grades descending
+PASS: unsubmitted work includes assignments without result rows
+PASS: report input rejects numeric SQL injection
+PASS: insert professor with an apostrophe
+PASS: insert SQL-looking professor name as literal text
+PASS: insert course
+PASS: department and manager membership insert together
+PASS: insert a second department membership
+PASS: insert students
+PASS: insert section
+PASS: insert assignment before enrollment
+PASS: enrollment creates its existing assignment result
+PASS: new assignment creates results for enrolled students
+PASS: same section number can be used in another term
+PASS: professor section search does not fall through
+PASS: professor department search joins memberships correctly
+PASS: course offering search uses term
+PASS: department staff and manager searches are distinct
+PASS: student enrollment search
+PASS: all-assignment search includes past due work
+PASS: ongoing assignment search
+PASS: section roster search
+PASS: submitted but ungraded search
+PASS: missing record search stays empty
+PASS: update professor with SQL-looking name
+PASS: update course
+PASS: update department manager to an existing member
+PASS: update student
+PASS: update section department
+PASS: update assignment with blank optional date
+PASS: record decimal grade and submission date
+PASS: blank grade is NULL and zero is a recorded grade
+PASS: record a grade when an enrolled student has no result row yet
+PASS: duplicate record does not overwrite existing data
+PASS: blank name and malformed IDs are rejected
+PASS: invalid units and requirements are rejected
+PASS: missing foreign key is reported without a partial row
+PASS: invalid dates and weights are rejected
+PASS: invalid term cannot broaden a search
+PASS: duplicate enrollment leaves its results unchanged
+PASS: invalid grade leaves the previous zero intact
+PASS: missing update target stays missing
+PASS: referenced parents and manager membership cannot be deleted
+PASS: invalid menu choice is handled
+PASS: assignment insertion rolls back parent and all results on child failure
+PASS: enrollment insertion rolls back parent and all results on child failure
+PASS: delete individual assignment result using a term parameter
+PASS: delete assignment after dependent results are removed
+PASS: delete enrollments and then an unused section
+PASS: delete unreferenced students and course
+PASS: delete non-manager membership with did
+PASS: delete otherwise unused department and its manager membership
+PASS: deleting a missing record is reported
+PASS: EOF aborts an unfinished operation without mutation
+Integration checks passed: 59

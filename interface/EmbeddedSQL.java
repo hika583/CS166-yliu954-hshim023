@@ -1,1355 +1,633 @@
-/*
- * Template JAVA User Interface
- * =============================
- *
- * Database Management Systems
- * Department of Computer Science &amp; Engineering
- * University of California - Riverside
- *
- * Target DBMS: 'Postgres'
- *
- */
-
-
-import java.sql.DriverManager;
+/* CS166 Grade Database - Lab 6 style terminal interface. */
+import java.io.BufferedReader;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.math.BigDecimal;
 import java.sql.Connection;
-import java.sql.Statement;
+import java.sql.Date;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
-import java.io.File;
-import java.io.FileReader;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.Arrays;
+import java.util.Locale;
 
-/**
- * This class defines a simple embedded SQL utility class that is designed to
- * work with PostgreSQL JDBC drivers.
- *
- */
 public class EmbeddedSQL {
+    private final Connection _connection;
+    static BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
+    private static boolean inputEnded;
+    private static final String SECTION = "pid = ? AND cid = ? AND sectionnumber = ? AND term = ?";
 
-   // reference to physical database connection.
-   private Connection _connection = null;
+    public EmbeddedSQL(String dbname, String dbport, String user, String passwd) throws SQLException {
+        String host = System.getenv("PGHOST");
+        if (host == null || host.trim().isEmpty()) host = "localhost";
+        String password = System.getenv("PGPASSWORD");
+        if (password == null) password = passwd;
+        _connection = DriverManager.getConnection("jdbc:postgresql://" + host + ":" + dbport + "/" + dbname,
+                                                  user, password);
+        inputEnded = false;
+    }
 
-   // handling the keyboard inputs through a BufferedReader
-   // This variable can be global for convenience.
-   static BufferedReader in = new BufferedReader(
-                                new InputStreamReader(System.in));
-
-   /**
-    * Creates a new instance of EmbeddedSQL
-    *
-    * @param hostname the MySQL or PostgreSQL server hostname
-    * @param database the name of the database
-    * @param username the user name used to login to the database
-    * @param password the user login password
-    * @throws java.sql.SQLException when failed to make a connection.
-    */
-   public EmbeddedSQL (String dbname, String dbport, String user, String passwd) throws SQLException {
-
-      System.out.print("Connecting to database...");
-      try{
-         // constructs the connection URL
-         String host = System.getenv("PGHOST");
-         if (host == null || host.trim().isEmpty()) {
-            host = "localhost";
-         }
-         String url = "jdbc:postgresql://" + host + ":" + dbport + "/" + dbname;
-         System.out.println ("Connection URL: " + url + "\n");
-
-         // obtain a physical connection
-         String password = System.getenv("PGPASSWORD");
-         if (password == null) {
-            password = passwd;
-         }
-         this._connection = DriverManager.getConnection(url, user, password);
-         System.out.println("Done");
-      }catch (Exception e){
-         System.err.println("Error - Unable to Connect to Database: " + e.getMessage() );
-         System.out.println("Make sure you started postgres on this machine");
-         System.exit(-1);
-      }//end catch
-   }//end EmbeddedSQL
-
-   /**
-    * Method to execute an update SQL statement.  Update SQL instructions
-    * includes CREATE, INSERT, UPDATE, DELETE, and DROP.
-    *
-    * @param sql the input SQL string
-    * @throws java.sql.SQLException when update failed
-    */
-   public void executeUpdate (String sql) throws SQLException {
-      // creates a statement object
-      Statement stmt = this._connection.createStatement ();
-
-      // issues the update instruction
-      stmt.executeUpdate (sql);
-
-      // close the instruction
-      stmt.close ();
-   }//end executeUpdate
-
-   /**
-    * Method to execute an input query SQL instruction (i.e. SELECT).  This
-    * method issues the query to the DBMS and outputs the results to
-    * standard out.
-    *
-    * @param query the input query string
-    * @return the number of rows returned
-    * @throws java.sql.SQLException when failed to execute the query
-    */
-   public int executeQuery (String query) throws SQLException {
-      // creates a statement object
-      Statement stmt = this._connection.createStatement ();
-
-      // issues the query instruction
-      ResultSet rs = stmt.executeQuery (query);
-
-      /*
-       ** obtains the metadata object for the returned result set.  The metadata
-       ** contains row and column info.
-       */
-      ResultSetMetaData rsmd = rs.getMetaData ();
-      int numCol = rsmd.getColumnCount ();
-      int rowCount = 0;
-
-      // iterates through the result set and output them to standard out.
-      boolean outputHeader = true;
-      while (rs.next()){
-	 if(outputHeader){
-	    for(int i = 1; i <= numCol; i++){
-		System.out.print(rsmd.getColumnName(i) + "\t");
-	    }
-	    System.out.println();
-	    outputHeader = false;
-	 }
-         for (int i=1; i<=numCol; ++i)
-            System.out.print (rs.getString (i) + "\t");
-         System.out.println ();
-         ++rowCount;
-      }//end while
-      stmt.close ();
-      return rowCount;
-   }//end executeQuery
-
-   /**
-    * Method to close the physical connection if it is open.
-    */
-   public void cleanup(){
-      try{
-         if (this._connection != null){
-            this._connection.close ();
-         }//end if
-      }catch (SQLException e){
-         // ignored.
-      }//end try
-   }//end cleanup
-
-   /**
-    * The main execution method
-    *
-    * @param args the command line arguments this inclues the <mysql|pgsql> <login file>
-    */
-   public static void main (String[] args) {
-      if (args.length != 3) {
-         System.err.println (
-            "Usage: " +
-            "java [-classpath <classpath>] " +
-            EmbeddedSQL.class.getName () +
-            " <dbname> <port> <user>");
-         return;
-      }//end if
-      
-      Greeting();
-      EmbeddedSQL esql = null;
-      try{
-         // use postgres JDBC driver.
-         Class.forName ("org.postgresql.Driver").newInstance ();
-         // instantiate the EmbeddedSQL object and creates a physical
-         // connection.
-         String dbname = args[0];
-         String dbport = args[1];
-         String user = args[2];
-         esql = new EmbeddedSQL (dbname, dbport, user, "");
-
-         boolean keepon = true;
-         while(keepon) {
-            // These are sample SQL statements
-            System.out.println("MAIN MENU");
-            System.out.println("---------");
-            System.out.println("0. Insert new record");
-            System.out.println("1. Find average grade of assignments with assignment id");
-            System.out.println("2. Find current grade of a student for a course");
-            System.out.println("3. Find the remaining unit requirements for a student");
-            System.out.println("4. Find students that took all courses in their department"); 
-            System.out.println("5. List the students grade from highest to lowest of an assignment");
-            System.out.println("6. Find assignments student have not turned in");
-            System.out.println("7. Update an exisiting record");
-            System.out.println("8. Delete an exisiting record");
-            System.out.println("9. Search for records");
-            System.out.println("10. < EXIT");
-
-            switch (readChoice()){
-               case 0: QueryExample(esql); break;
-               case 1: Query1(esql); break;
-               case 2: Query2(esql); break;
-               case 3: Query3(esql); break;
-               case 4: Query4(esql); break;
-               case 5: Query5(esql); break;
-               case 6: Query6(esql); break;
-               case 7: Query7(esql); break;
-               case 8: Query8(esql); break;
-               case 9: Query9(esql); break;
-               case 10: keepon = false; break;
-               default : System.out.println("Unrecognized choice!"); break;
-            }//end switch
-         }//end while
-      }catch(Exception e) {
-         System.err.println (e.getMessage ());
-      }finally{
-         // make sure to cleanup the created table and close the connection.
-         try{
-            if(esql != null) {
-               System.out.print("Disconnecting from database...");
-               esql.cleanup ();
-               System.out.println("Done\n\nBye !");
-            }//end if
-         }catch (Exception e) {
-            // ignored.
-         }//end try
-      }//end try
-   }//end main
-   
-   public static void Greeting(){
-      System.out.println(
-         "\n\n*******************************************************\n" +
-         "              User Interface      	               \n" +
-         "*******************************************************\n");
-   }//end Greeting
-
-   /*
-    * Reads the users choice given from the keyboard
-    * @int
-    **/
-   public static int readChoice() {
-      int input;
-      // returns only if a correct value is given.
-      do {
-         System.out.print("Please make your choice: ");
-         try { // read the integer, parse it and break.
-            input = Integer.parseInt(in.readLine());
-            break;
-         }catch (Exception e) {
-            System.out.println("Your input is invalid!");
-            continue;
-         }//end try
-      }while (true);
-      return input;
-   }//end readChoice
-
-   public static void QueryExample(EmbeddedSQL esql){
-      try{
-         System.out.println("\t--- Insert Record ---");
-         System.out.println("\t1. professor");
-         System.out.println("\t2. course");
-         System.out.println("\t3. department");
-         System.out.println("\t4. worksin");
-         System.out.println("\t5. student");
-         System.out.println("\t6. teach");
-         System.out.println("\t7. assignment");
-         System.out.println("\t8. enroll");
-         System.out.println("\t9. < EXIT");
-         System.out.print("\tEnter table choice (1-9): ");
-         int choice = Integer.parseInt(in.readLine().trim());
-
-         String query = "";
-         switch (choice) {
-            // professor
-            case 1: { 
-               System.out.print("\tEnter professor pid: ");
-               String pid = in.readLine();
-               System.out.print("\tEnter professor name: ");
-               String name = in.readLine();
-
-               String check = "SELECT 1 FROM professor WHERE pid = " + pid;
-               int result = esql.executeQuery(check);
-               if (result > 0) {
-                  System.out.println("\tError: A professor with pid " + pid + " already exists.");
-                  query = null;
-               } 
-               else {
-                  query = "INSERT INTO professor (pid, name) VALUES (" + pid + ", '" + name + "')";
-               }
-               break;
+    private PreparedStatement prepare(String sql, Object... parameters) throws SQLException {
+        PreparedStatement statement = _connection.prepareStatement(sql);
+        try {
+            for (int i = 0; i < parameters.length; i++) {
+                Object value = parameters[i];
+                if (value == null) statement.setNull(i + 1, Types.NULL);
+                else if (value instanceof Integer) statement.setInt(i + 1, (Integer) value);
+                else if (value instanceof BigDecimal) statement.setBigDecimal(i + 1, (BigDecimal) value);
+                else if (value instanceof Date) statement.setDate(i + 1, (Date) value);
+                else statement.setString(i + 1, (String) value);
             }
-            // course
-            case 2: {
-               System.out.print("\tEnter course cid: ");
-               String cid = in.readLine();
-               System.out.print("\tEnter course number: ");
-               String coursenumber = in.readLine();
-               System.out.print("\tEnter course units: ");
-               String unit = in.readLine();
+            return statement;
+        } catch (SQLException | RuntimeException error) {
+            statement.close();
+            throw error;
+        }
+    }
 
-               String check = "SELECT 1 FROM course WHERE cid = " + cid;
-               int result = esql.executeQuery(check);
-               if (result > 0) {
-                  System.out.println("\tError: A course with cid " + cid + " already exists.");
-                  query = null;
-               } 
-               else {
-                  query = "INSERT INTO course (cid, coursenumber, unit) VALUES (" + cid + ", " + coursenumber + ", " + unit + ")";
-               }
-               break;
+    public int executeUpdate(String sql, Object... parameters) throws SQLException {
+        try (PreparedStatement statement = prepare(sql, parameters)) {
+            return statement.executeUpdate();
+        }
+    }
+
+    public int executeQuery(String sql, Object... parameters) throws SQLException {
+        try (PreparedStatement statement = prepare(sql, parameters);
+             ResultSet result = statement.executeQuery()) {
+            ResultSetMetaData metadata = result.getMetaData();
+            int columns = metadata.getColumnCount();
+            for (int column = 1; column <= columns; column++) {
+                if (column > 1) System.out.print("\t");
+                System.out.print(metadata.getColumnLabel(column));
             }
-            // department
-            case 3: {
-               System.out.print("\tEnter department did: ");
-               String did = in.readLine();
-               System.out.print("\tEnter department name: ");
-               String name = in.readLine();
-               System.out.print("\tEnter department manager's pid: ");
-               String manageBy = in.readLine();
-
-               String check1 = "SELECT 1 FROM department WHERE did = " + did;
-               String check2 = "SELECT 1 FROM department WHERE LOWER(name) = LOWER('" + name + "')";
-               String check3 = "SELECT 1 FROM professor WHERE pid = " + manageBy;
-               if (esql.executeQuery(check1) > 0) {
-                  System.out.println("\tError: A department with did " + did + " already exists.");
-                  query = null;
-               } 
-               else if (esql.executeQuery(check2) > 0) {
-                  System.out.println("\tError: A department named '" + name + "' already exists.");
-                  query = null;
-               }
-               else if (esql.executeQuery(check3) == 0) {
-                  System.out.println("\tError: Manager professor with pid " + manageBy + " does not exist.");
-                  query = null;
-               }
-               else {
-                  boolean prevAutoCommit = esql._connection.getAutoCommit();
-                  try {
-                     esql._connection.setAutoCommit(false);
-
-                     String dept = "INSERT INTO department (did, name, manageby) VALUES (" +
-                                    did + ", '" + name + "', " + manageBy + ")";
-                     esql.executeUpdate(dept);
-
-                     String worksin = "INSERT INTO worksin (pid, did) VALUES (" + manageBy + ", " + did + ")";
-                     esql.executeUpdate(worksin);
-
-                     esql._connection.commit();
-                  } catch (Exception txEx) {
-                     esql._connection.rollback();
-                     throw txEx;
-                  } finally {
-                     esql._connection.setAutoCommit(prevAutoCommit);
-                  }
-                  query = null;
-               }
-               break;
+            System.out.println();
+            int count = 0;
+            while (result.next()) {
+                for (int column = 1; column <= columns; column++) {
+                    if (column > 1) System.out.print("\t");
+                    String value = result.getString(column);
+                    System.out.print(value == null ? "(none)" : value);
+                }
+                System.out.println();
+                count++;
             }
-            // works in
-            case 4: {
-               System.out.print("\tEnter professor pid: ");
-               String pid = in.readLine();
-               System.out.print("\tEnter department did: ");
-               String did = in.readLine();
+            if (count == 0) System.out.println("No matching records.");
+            System.out.println("Total row(s): " + count);
+            return count;
+        }
+    }
 
-               String check1 = "SELECT 1 FROM worksin WHERE pid = " + pid + " AND did = " + did;
-               String check2 = "SELECT 1 FROM professor WHERE pid = " + pid;
-               String check3 = "SELECT 1 FROM department WHERE did = " + did;
-               if (esql.executeQuery(check1) > 0) {
-                  System.out.println("\tError: This professor already works in this department.");
-                  query = null;
-               } 
-               else if (esql.executeQuery(check2) == 0){
-                  System.out.println("\tError: A professor with pid " + pid + " does not exists.");
-                  query = null;
-               }
-               else if (esql.executeQuery(check3) == 0){
-                  System.out.println("\tError: A department with did " + did + " does not exists.");
-                  query = null;
-               }
-               else {
-                  query = "INSERT INTO worksin (pid, did) VALUES (" + pid + ", " + did + ")";
-               }
-               break;
+    private boolean exists(String sql, Object... parameters) throws SQLException {
+        try (PreparedStatement statement = prepare(sql, parameters);
+             ResultSet result = statement.executeQuery()) {
+            return result.next();
+        }
+    }
+
+    private void require(String sql, String message, Object... parameters) throws SQLException {
+        if (!exists(sql, parameters)) throw new IllegalArgumentException(message);
+    }
+
+    private interface SqlAction { void run() throws SQLException; }
+
+    private void transaction(SqlAction action) throws SQLException {
+        boolean previous = _connection.getAutoCommit();
+        if (!previous) throw new SQLException("Another transaction is already active.");
+        _connection.setAutoCommit(false);
+        try {
+            action.run();
+            _connection.commit();
+        } catch (SQLException | RuntimeException error) {
+            try { _connection.rollback(); }
+            catch (SQLException rollbackError) { error.addSuppressed(rollbackError); }
+            throw error;
+        } finally {
+            _connection.setAutoCommit(previous);
+        }
+    }
+
+    public void cleanup() {
+        try { _connection.close(); }
+        catch (SQLException error) { reportError(error); }
+    }
+
+    private static String readLine(String prompt) throws IOException {
+        System.out.print(prompt);
+        String value = in.readLine();
+        if (value == null) {
+            inputEnded = true;
+            throw new EOFException();
+        }
+        return value.trim();
+    }
+
+    private static String text(String prompt) throws IOException {
+        String value = readLine(prompt);
+        if (value.isEmpty()) throw new IllegalArgumentException("This field cannot be blank.");
+        return value;
+    }
+
+    private static int integer(String prompt, int minimum, int maximum) throws IOException {
+        String value = text(prompt);
+        try {
+            int number = Integer.parseInt(value);
+            if (number < minimum || number > maximum) throw new NumberFormatException();
+            return number;
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Enter a whole number from " + minimum + " to " + maximum + ".");
+        }
+    }
+
+    private static int id(String prompt) throws IOException {
+        return integer(prompt, 1, Integer.MAX_VALUE);
+    }
+
+    private static String term() throws IOException {
+        String value = text("Enter term (YYYY-Quarter): ");
+        if (!value.matches("(?i)\\d{4}-(fall|winter|spring|summer)")) {
+            throw new IllegalArgumentException("Term must use YYYY-Quarter, for example 2026-Fall.");
+        }
+        String quarter = value.substring(5).toLowerCase(Locale.ROOT);
+        return value.substring(0, 5) + Character.toUpperCase(quarter.charAt(0)) + quarter.substring(1);
+    }
+
+    private static BigDecimal percentage(String prompt, boolean optional, boolean allowZero) throws IOException {
+        String value = readLine(prompt);
+        if (optional && value.isEmpty()) return null;
+        try {
+            BigDecimal number = new BigDecimal(value);
+            if (number.compareTo(BigDecimal.ZERO) < 0 || (!allowZero && number.signum() == 0)
+                    || number.compareTo(new BigDecimal("100")) > 0 || number.stripTrailingZeros().scale() > 2) {
+                throw new NumberFormatException();
             }
-            // student
-            case 5: {
-               System.out.print("\tEnter student sid: ");
-               String sid = in.readLine();
-               System.out.print("\tEnter student name: ");
-               String name = in.readLine();
-               System.out.print("\tEnter department did: ");
-               String dept = in.readLine();
-               System.out.print("\tEnter units requirement: ");
-               String unitRequirement = in.readLine();
+            return number;
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Enter " + (allowZero ? "0 through 100" : "more than 0 and at most 100")
+                                               + ", with at most two decimal places.");
+        }
+    }
 
-               String check1 = "SELECT 1 FROM student WHERE sid = " + sid;
-               String check2 = "SELECT 1 FROM department WHERE did = " + dept;
-               if (esql.executeQuery(check1) > 0) {
-                  System.out.println("\tError: A student with sid " + sid + " already exists.");
-                  query = null;
-               } 
-               else if (esql.executeQuery(check2) == 0) {
-                  System.out.println("\tError: A department with did " + dept + " does not exists.");
-                  query = null;
-               }
-               else {
-                  query = "INSERT INTO student (sid, name, dept, unitrequirement) VALUES (" + sid + ", '" + name + "', " + dept + ", " + unitRequirement + ")";
-               }
-               break;
+    private static Date date(String prompt) throws IOException {
+        String value = readLine(prompt);
+        if (value.isEmpty()) return null;
+        try { return Date.valueOf(LocalDate.parse(value)); }
+        catch (DateTimeParseException | IllegalArgumentException error) {
+            throw new IllegalArgumentException("Use a valid YYYY-MM-DD date, or leave it blank.");
+        }
+    }
+
+    private static Object[] section() throws IOException {
+        return new Object[] {id("Enter professor pid: "), id("Enter course cid: "),
+                            id("Enter section number: "), term()};
+    }
+
+    private static Object[] append(Object[] base, Object... extra) {
+        Object[] values = Arrays.copyOf(base, base.length + extra.length);
+        System.arraycopy(extra, 0, values, base.length, extra.length);
+        return values;
+    }
+
+    private static void changed(int rows, String action) {
+        if (rows == 0) System.out.println("Error: No matching record.");
+        else System.out.println("Record " + action + ".");
+    }
+
+    private static void reportError(Exception error) {
+        if (error instanceof EOFException) {
+            System.out.println("\nInput closed.");
+        } else if (error instanceof SQLException) {
+            String state = ((SQLException) error).getSQLState();
+            if ("23505".equals(state)) System.out.println("Error: A record with that key or name already exists.");
+            else if ("23503".equals(state)) System.out.println("Error: A related record is missing, or other records still reference this entry.");
+            else if ("23502".equals(state)) System.out.println("Error: A required field is missing.");
+            else if ("23514".equals(state) || "22003".equals(state)) System.out.println("Error: A value is outside the allowed range.");
+            else if (state != null && state.startsWith("08")) System.out.println("Error: Cannot connect to the database, or the connection was lost. Check the server, database, port, and login.");
+            else System.out.println("Error: Database operation failed. " + error.getMessage());
+        } else {
+            System.out.println("Error: " + error.getMessage());
+        }
+    }
+
+    public static void Greeting() {
+        System.out.println("\nCS166 Grade Database\n");
+    }
+
+    public static int readChoice() {
+        try { return integer("Please make your choice: ", 0, 10); }
+        catch (EOFException error) { return 10; }
+        catch (Exception error) { reportError(error); return -1; }
+    }
+
+    public static void main(String[] args) {
+        if (args.length != 3) {
+            System.err.println("Usage: java EmbeddedSQL <dbname> <port> <user>");
+            return;
+        }
+        Greeting();
+        EmbeddedSQL esql = null;
+        int status = 0;
+        try {
+            Class.forName("org.postgresql.Driver");
+            esql = new EmbeddedSQL(args[0], args[1], args[2], "");
+            System.out.println("Connected.");
+            boolean keepGoing = true;
+            while (keepGoing && !inputEnded) {
+                System.out.println("\nMAIN MENU\n0. Insert new record\n1. Assignment average grade"
+                    + "\n2. Student current course grade\n3. Student remaining units"
+                    + "\n4. Students who took all department courses\n5. Assignment grades highest to lowest"
+                    + "\n6. Student unsubmitted assignments\n7. Update record\n8. Delete record"
+                    + "\n9. Search records\n10. Exit");
+                switch (readChoice()) {
+                    case 0: QueryExample(esql); break;
+                    case 1: Query1(esql); break;
+                    case 2: Query2(esql); break;
+                    case 3: Query3(esql); break;
+                    case 4: Query4(esql); break;
+                    case 5: Query5(esql); break;
+                    case 6: Query6(esql); break;
+                    case 7: Query7(esql); break;
+                    case 8: Query8(esql); break;
+                    case 9: Query9(esql); break;
+                    case 10: keepGoing = false; break;
+                    default: break;
+                }
             }
-            // teach
-            case 6: {
-               System.out.print("\tEnter professor pid: ");
-               String pid = in.readLine();
-               System.out.print("\tEnter course cid: ");
-               String cid = in.readLine();
-               System.out.print("\tEnter course section number: ");
-               String sectionnumber = in.readLine();
-               System.out.print("\tEnter term (YYYY-Quarter, e.g., 2026-Fall): ");
-               String term = in.readLine();
-               if (term == null || !term.matches("^\\d{4}-(Fall|Winter|Spring|Summer)$")) {
-                  System.out.println("\tError: Term must be in YYYY-Quarter format (e.g., 2026-Fall).");
-                  query = null;
-                  break;
-               }
-               System.out.print("\tEnter department did: ");
-               String dept = in.readLine();
+        } catch (Exception error) {
+            reportError(error);
+            status = 1;
+        } finally {
+            if (esql != null) esql.cleanup();
+        }
+        if (status != 0) System.exit(status);
+    }
 
-               String check1 = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
-               String check2 = "SELECT 1 FROM course WHERE cid = " + cid;
-               String check3 = "SELECT 1 FROM department WHERE did = " + dept;
-               String check4 = "SELECT 1 FROM worksin WHERE pid = " + pid + " AND did = " + dept;
-               if (esql.executeQuery(check1) > 0) {
-                  System.out.println("\tError: A course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " already exists.");
-                  query = null;
-               } 
-               else if (esql.executeQuery(check2) == 0){
-                  System.out.println("\tError: A course with cid " + cid + " does not exists.");
-                  query = null;
-               }
-               else if (esql.executeQuery(check3) == 0){
-                  System.out.println("\tError: A department with did " + dept + " does not exists.");
-                  query = null;
-               }
-               else if (esql.executeQuery(check4) == 0){
-                  System.out.println("\tError: The professor with pid " + pid + " does not work in the department with did " + dept + ".");
-                  query = null;
-               }
-               else {
-                  query = "INSERT INTO teach (pid, cid, sectionnumber, term, dept) VALUES (" + pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + dept + ")";
-               }
-               break;
+    public static void QueryExample(EmbeddedSQL esql) {
+        try {
+            System.out.println("Insert record\n1. professor\n2. course\n3. department\n4. worksin"
+                + "\n5. student\n6. teach\n7. assignment\n8. enroll\n9. Exit");
+            int choice = integer("Enter table choice: ", 1, 9);
+            switch (choice) {
+                case 1: {
+                    int pid = id("Enter professor pid: ");
+                    String name = text("Enter professor name: ");
+                    esql.executeUpdate("INSERT INTO professor (pid, name) VALUES (?, ?)", pid, name);
+                    break;
+                }
+                case 2: {
+                    int cid = id("Enter course cid: ");
+                    int number = id("Enter course number: ");
+                    int units = integer("Enter course units: ", 1, 12);
+                    esql.executeUpdate("INSERT INTO course (cid, coursenumber, unit) VALUES (?, ?, ?)", cid, number, units);
+                    break;
+                }
+                case 3: {
+                    int did = id("Enter department did: ");
+                    String name = text("Enter department name: ");
+                    int manager = id("Enter manager pid: ");
+                    esql.require("SELECT 1 FROM professor WHERE pid = ?", "Manager professor does not exist.", manager);
+                    if (esql.exists("SELECT 1 FROM department WHERE LOWER(name) = LOWER(?)", name)) {
+                        throw new IllegalArgumentException("A department with this name already exists.");
+                    }
+                    esql.transaction(() -> {
+                        esql.executeUpdate("INSERT INTO department (did, name, manageby) VALUES (?, ?, ?)", did, name, manager);
+                        esql.executeUpdate("INSERT INTO worksin (pid, did) VALUES (?, ?)", manager, did);
+                    });
+                    break;
+                }
+                case 4: {
+                    int pid = id("Enter professor pid: ");
+                    int did = id("Enter department did: ");
+                    esql.executeUpdate("INSERT INTO worksin (pid, did) VALUES (?, ?)", pid, did);
+                    break;
+                }
+                case 5: {
+                    int sid = id("Enter student sid: ");
+                    String name = text("Enter student name: ");
+                    int dept = id("Enter department did: ");
+                    int requirement = integer("Enter unit requirement: ", 1, 300);
+                    esql.executeUpdate("INSERT INTO student (sid, name, dept, unitrequirement) VALUES (?, ?, ?, ?)",
+                                       sid, name, dept, requirement);
+                    break;
+                }
+                case 6: {
+                    Object[] key = section();
+                    int dept = id("Enter department did: ");
+                    esql.executeUpdate("INSERT INTO teach (pid, cid, sectionnumber, term, dept) VALUES (?, ?, ?, ?, ?)",
+                                       append(key, dept));
+                    break;
+                }
+                case 7: {
+                    Object[] key = section();
+                    int assignment = id("Enter assignment id: ");
+                    BigDecimal weight = percentage("Enter weight: ", false, false);
+                    Date due = date("Enter due date (YYYY-MM-DD, blank if unknown): ");
+                    int[] assigned = {0};
+                    esql.transaction(() -> {
+                        esql.require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", key);
+                        esql.executeUpdate("INSERT INTO assignment (pid, cid, sectionnumber, term, id, weight, duedate) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                           append(key, assignment, weight, due));
+                        assigned[0] = esql.executeUpdate("INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) "
+                            + "SELECT pid, cid, sectionnumber, term, ?, sid, NULL, NULL FROM enroll WHERE " + SECTION,
+                            assignment, key[0], key[1], key[2], key[3]);
+                    });
+                    System.out.println("Assigned to " + assigned[0] + " enrolled student(s).");
+                    break;
+                }
+                case 8: {
+                    Object[] key = section();
+                    int sid = id("Enter student sid: ");
+                    int[] assigned = {0};
+                    esql.transaction(() -> {
+                        esql.require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", key);
+                        esql.executeUpdate("INSERT INTO enroll (pid, cid, sectionnumber, term, sid) VALUES (?, ?, ?, ?, ?)", append(key, sid));
+                        assigned[0] = esql.executeUpdate("INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) "
+                            + "SELECT pid, cid, sectionnumber, term, id, ?, NULL, NULL FROM assignment WHERE " + SECTION,
+                            sid, key[0], key[1], key[2], key[3]);
+                    });
+                    System.out.println("Assigned " + assigned[0] + " assignment(s) to student " + sid + ".");
+                    break;
+                }
+                case 9: return;
+                default: return;
             }
-            // assignment
-            case 7: {
-               System.out.print("\tEnter professor pid: ");
-               String pid = in.readLine();
-               System.out.print("\tEnter course cid: ");
-               String cid = in.readLine();
-               System.out.print("\tEnter course section number: ");
-               String sectionnumber = in.readLine();
-               System.out.print("\tEnter term: ");
-               String term = in.readLine();
-               System.out.print("\tEnter assignment id: ");
-               String id = in.readLine();
-               System.out.print("\tEnter assignment weight: ");
-               String weight = in.readLine();  
-               System.out.print("\tEnter assignment due date (YYYY-MM-DD): ");
-               String duedate = in.readLine();
+            System.out.println("Record inserted.");
+        } catch (Exception error) { reportError(error); }
+    }
 
-               String dueSql;
-               if (duedate == null || duedate.trim().isEmpty()) {
-                  dueSql = "NULL";
-               } else {
-                  String cleanedDate = duedate.trim();
-                  try {
-                     java.time.LocalDate.parse(cleanedDate);
-                     dueSql = "'" + cleanedDate.replace("'", "''") + "'";
-                  } catch (java.time.format.DateTimeParseException ex) {
-                     System.out.println("\tError: Invalid date format. Expected YYYY-MM-DD.");
-                     query = null;
-                     break;
-                  }
-               }
+    public static void Query1(EmbeddedSQL esql) {
+        try {
+            Object[] key = section();
+            int assignment = id("Enter assignment id: ");
+            esql.require("SELECT 1 FROM assignment WHERE " + SECTION + " AND id = ?", "Assignment does not exist.", append(key, assignment));
+            esql.executeQuery("SELECT ROUND(AVG(grade), 2) AS avg_grade FROM assign WHERE " + SECTION + " AND id = ?", append(key, assignment));
+        } catch (Exception error) { reportError(error); }
+    }
 
-               String check1 = "SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND id = " + id;
-               String check2 = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
-               if (esql.executeQuery(check1) > 0) {
-                  System.out.println("\tError: An assignment with id " + id + " in the course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " already exists.");
-                  query = null;
-               } 
-               else if (esql.executeQuery(check2) == 0){
-                  System.out.println("\tError: The course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " in the term " + term + " does not exists.");
-                  query = null;
-               }
-               else {
-                  query = "INSERT INTO assignment (pid, cid, sectionnumber, term, id, weight, duedate) VALUES (" + pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + id + ", " + weight + ", " + dueSql + ")";
-                  esql.executeUpdate(query);
+    public static void Query2(EmbeddedSQL esql) {
+        try {
+            Object[] key = section();
+            int sid = id("Enter student sid: ");
+            esql.require("SELECT 1 FROM enroll WHERE " + SECTION + " AND sid = ?", "Enrollment does not exist.", append(key, sid));
+            esql.executeQuery("SELECT sid, current_grade, graded_weight, total_weight FROM enrollment_grades WHERE "
+                             + SECTION + " AND sid = ?", append(key, sid));
+        } catch (Exception error) { reportError(error); }
+    }
 
-                  
-                  String enroll = "SELECT sid FROM enroll WHERE pid = " + pid +
-                                    " AND cid = " + cid +
-                                    " AND sectionnumber = " + sectionnumber +
-                                    " AND term = '" + term + "'";
+    public static void Query3(EmbeddedSQL esql) {
+        try {
+            int sid = id("Enter student sid: ");
+            esql.require("SELECT 1 FROM student WHERE sid = ?", "Student does not exist.", sid);
+            esql.executeQuery("SELECT S.sid, S.name, GREATEST(S.unitrequirement - COALESCE(("
+                + "SELECT SUM(C.unit) FROM course C WHERE C.cid IN (SELECT G.cid FROM enrollment_grades G "
+                + "WHERE G.sid = S.sid AND G.final_grade >= 60)), 0), 0) AS remaining_units "
+                + "FROM student S WHERE S.sid = ?", sid);
+        } catch (Exception error) { reportError(error); }
+    }
 
-                  java.util.List<String> studentIds = new java.util.ArrayList<>();
-                  try (java.sql.Statement stmt = esql._connection.createStatement();
-                     java.sql.ResultSet rs = stmt.executeQuery(enroll)) {
-                     while (rs.next()) {
-                        studentIds.add(rs.getString("sid"));
-                     }
-                  }
+    public static void Query4(EmbeddedSQL esql) {
+        try {
+            esql.executeQuery("SELECT S.sid, S.name, D.name AS department FROM student S "
+                + "JOIN department D ON D.did = S.dept WHERE NOT EXISTS ("
+                + "SELECT 1 FROM teach T WHERE T.dept = S.dept AND NOT EXISTS ("
+                + "SELECT 1 FROM enroll E WHERE E.sid = S.sid AND E.cid = T.cid)) ORDER BY S.sid");
+        } catch (Exception error) { reportError(error); }
+    }
 
-                  int assignedCount = 0;
-                  for (String sid : studentIds) {
-                     String assign = "INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) VALUES (" +
-                                       pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + id + ", " + sid + ", NULL, NULL)";
-                     esql.executeUpdate(assign);
-                     assignedCount++;
-                  }
-                  System.out.println("\tAssigned to " + assignedCount + " enrolled student(s).");
-                  query = null;
-               }
-               break;
+    public static void Query5(EmbeddedSQL esql) {
+        try {
+            Object[] key = section();
+            int assignment = id("Enter assignment id: ");
+            esql.require("SELECT 1 FROM assignment WHERE " + SECTION + " AND id = ?", "Assignment does not exist.", append(key, assignment));
+            esql.executeQuery("SELECT S.sid, S.name, A.grade FROM assign A JOIN student S ON S.sid = A.sid "
+                + "WHERE A.pid = ? AND A.cid = ? AND A.sectionnumber = ? AND A.term = ? AND A.id = ? "
+                + "ORDER BY A.grade DESC NULLS LAST, S.sid", append(key, assignment));
+        } catch (Exception error) { reportError(error); }
+    }
+
+    public static void Query6(EmbeddedSQL esql) {
+        try {
+            int sid = id("Enter student sid: ");
+            esql.require("SELECT 1 FROM student WHERE sid = ?", "Student does not exist.", sid);
+            esql.executeQuery("SELECT AM.pid, AM.cid, AM.sectionnumber, AM.term, AM.id, AM.duedate "
+                + "FROM enroll E JOIN assignment AM USING (pid, cid, sectionnumber, term) "
+                + "LEFT JOIN assign A ON A.pid = AM.pid AND A.cid = AM.cid AND A.sectionnumber = AM.sectionnumber "
+                + "AND A.term = AM.term AND A.id = AM.id AND A.sid = E.sid WHERE E.sid = ? AND A.turnindate IS NULL "
+                + "ORDER BY AM.term, AM.cid, AM.sectionnumber, AM.pid, AM.id", sid);
+        } catch (Exception error) { reportError(error); }
+    }
+
+    public static void Query7(EmbeddedSQL esql) {
+        try {
+            System.out.println("Update record\n1. professor\n2. course\n3. department\n4. student"
+                + "\n5. teach\n6. assignment\n7. assign (grade/submission date)\n8. Exit");
+            int choice = integer("Enter table choice: ", 1, 8);
+            int rows;
+            switch (choice) {
+                case 1: {
+                    int pid = id("Enter professor pid: ");
+                    String name = text("Enter new name: ");
+                    rows = esql.executeUpdate("UPDATE professor SET name = ? WHERE pid = ?", name, pid);
+                    break;
+                }
+                case 2: {
+                    int cid = id("Enter course cid: ");
+                    int number = id("Enter new course number: ");
+                    int units = integer("Enter new course units: ", 1, 12);
+                    rows = esql.executeUpdate("UPDATE course SET coursenumber = ?, unit = ? WHERE cid = ?", number, units, cid);
+                    break;
+                }
+                case 3: {
+                    int did = id("Enter department did: ");
+                    String name = text("Enter new department name: ");
+                    int manager = id("Enter new manager pid: ");
+                    esql.require("SELECT 1 FROM worksin WHERE pid = ? AND did = ?", "The manager must work in this department.", manager, did);
+                    if (esql.exists("SELECT 1 FROM department WHERE LOWER(name) = LOWER(?) AND did <> ?", name, did)) {
+                        throw new IllegalArgumentException("Another department already uses this name.");
+                    }
+                    rows = esql.executeUpdate("UPDATE department SET name = ?, manageby = ? WHERE did = ?", name, manager, did);
+                    break;
+                }
+                case 4: {
+                    int sid = id("Enter student sid: ");
+                    String name = text("Enter new student name: ");
+                    int dept = id("Enter new department did: ");
+                    int requirement = integer("Enter new unit requirement: ", 1, 300);
+                    rows = esql.executeUpdate("UPDATE student SET name = ?, dept = ?, unitrequirement = ? WHERE sid = ?", name, dept, requirement, sid);
+                    break;
+                }
+                case 5: {
+                    Object[] key = section();
+                    int dept = id("Enter new department did: ");
+                    rows = esql.executeUpdate("UPDATE teach SET dept = ? WHERE " + SECTION,
+                                             dept, key[0], key[1], key[2], key[3]);
+                    break;
+                }
+                case 6: {
+                    Object[] key = section();
+                    int assignment = id("Enter assignment id: ");
+                    BigDecimal weight = percentage("Enter new weight: ", false, false);
+                    Date due = date("Enter new due date (blank if unknown): ");
+                    int[] updated = {0};
+                    esql.transaction(() -> {
+                        esql.require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", key);
+                        updated[0] = esql.executeUpdate("UPDATE assignment SET weight = ?, duedate = ? WHERE " + SECTION + " AND id = ?",
+                                                       weight, due, key[0], key[1], key[2], key[3], assignment);
+                    });
+                    rows = updated[0];
+                    break;
+                }
+                case 7: {
+                    Object[] key = section();
+                    int assignment = id("Enter assignment id: ");
+                    int sid = id("Enter student sid: ");
+                    BigDecimal grade = percentage("Enter new grade (blank if ungraded): ", true, true);
+                    Date submitted = date("Enter submission date (blank if unknown): ");
+                    // A valid enrollment/assignment may have no result row yet.
+                    rows = esql.executeUpdate("INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (pid, cid, sectionnumber, term, id, sid) "
+                        + "DO UPDATE SET grade = EXCLUDED.grade, turnindate = EXCLUDED.turnindate",
+                        append(key, assignment, sid, grade, submitted));
+                    break;
+                }
+                case 8: return;
+                default: return;
             }
-            // enroll
-            case 8: {
-               System.out.print("\tEnter professor pid: ");
-               String pid = in.readLine();
-               System.out.print("\tEnter course cid: ");
-               String cid = in.readLine();
-               System.out.print("\tEnter course section number: ");
-               String sectionnumber = in.readLine();
-               System.out.print("\tEnter term: ");
-               String term = in.readLine();
-               System.out.print("\tEnter student sid: ");
-               String sid = in.readLine();
-           
-               String check1 = "SELECT 1 FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND sid = " + sid;
-               String check2 = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
-               String check3 = "SELECT 1 FROM student WHERE sid = " + sid;
-               if (esql.executeQuery(check1) > 0) {
-                  System.out.println("\tError: A student with sid " + sid + " is already enrolled in the course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + ".");
-                  query = null;
-               } 
-               else if (esql.executeQuery(check2) == 0){
-                  System.out.println("\tError: The course with cid " + cid + ", section number " + sectionnumber + " taught by the professor with pid " + pid + " in the term " + term + " does not exists.");
-                  query = null;
-               }
-               else if (esql.executeQuery(check3) == 0) {
-                  System.out.println("\tError: A student with sid " + sid + " does not exists.");
-                  query = null;
-               }
-               else {
-                  query = "INSERT INTO enroll (pid, cid, sectionnumber, term, sid) VALUES (" + pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " + sid + ")";
-                  esql.executeUpdate(query);
+            changed(rows, "updated");
+        } catch (Exception error) { reportError(error); }
+    }
 
-                  String assignment = "SELECT id FROM assignment WHERE pid = " + pid +
-                                       " AND cid = " + cid +
-                                       " AND sectionnumber = " + sectionnumber +
-                                       " AND term = '" + term + "'";
-
-                  java.util.List<String> assignmentIds = new java.util.ArrayList<>();
-                  try (java.sql.Statement stmt = esql._connection.createStatement();
-                     java.sql.ResultSet rs = stmt.executeQuery(assignment)) {
-                     while (rs.next()) {
-                        assignmentIds.add(rs.getString("id"));
-                     }
-                  }
-
-                  int assignedCount = 0;
-                  for (String assignmentId : assignmentIds) {
-                     String assign = "INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) VALUES (" +
-                                       pid + ", " + cid + ", " + sectionnumber + ", '" + term + "', " +
-                                       assignmentId + ", " + sid + ", NULL, NULL)";
-                     esql.executeUpdate(assign);
-                     assignedCount++;
-                  }
-                  System.out.println("\tAssigned " + assignedCount + " assignment(s) to student " + sid + ".");
-                  query = null;
-               }
-               break;
+    public static void Query8(EmbeddedSQL esql) {
+        try {
+            System.out.println("Delete record\n1. professor\n2. course\n3. department\n4. worksin"
+                + "\n5. student\n6. teach\n7. assignment\n8. enroll\n9. assign\n10. Exit");
+            int choice = integer("Enter table choice: ", 1, 10);
+            int rows;
+            switch (choice) {
+                case 1:
+                    rows = esql.executeUpdate("DELETE FROM professor WHERE pid = ?", id("Enter professor pid: "));
+                    break;
+                case 2:
+                    rows = esql.executeUpdate("DELETE FROM course WHERE cid = ?", id("Enter course cid: "));
+                    break;
+                case 3: {
+                    int did = id("Enter department did: ");
+                    esql.transaction(() -> {
+                        esql.require("SELECT 1 FROM department WHERE did = ? FOR UPDATE", "Department does not exist.", did);
+                        if (esql.exists("SELECT 1 FROM student WHERE dept = ?", did)
+                                || esql.exists("SELECT 1 FROM teach WHERE dept = ?", did)
+                                || esql.exists("SELECT 1 FROM worksin W JOIN department D ON D.did = W.did WHERE W.did = ? AND W.pid <> D.manageby", did)) {
+                            throw new IllegalArgumentException("Department still has students, teaching records, or other staff.");
+                        }
+                        esql.executeUpdate("DELETE FROM worksin WHERE did = ?", did);
+                        esql.executeUpdate("DELETE FROM department WHERE did = ?", did);
+                    });
+                    rows = 1;
+                    break;
+                }
+                case 4: {
+                    int pid = id("Enter professor pid: ");
+                    int did = id("Enter department did: ");
+                    rows = esql.executeUpdate("DELETE FROM worksin WHERE pid = ? AND did = ?", pid, did);
+                    break;
+                }
+                case 5:
+                    rows = esql.executeUpdate("DELETE FROM student WHERE sid = ?", id("Enter student sid: "));
+                    break;
+                case 6:
+                    rows = esql.executeUpdate("DELETE FROM teach WHERE " + SECTION, section());
+                    break;
+                case 7: {
+                    Object[] key = section();
+                    rows = esql.executeUpdate("DELETE FROM assignment WHERE " + SECTION + " AND id = ?", append(key, id("Enter assignment id: ")));
+                    break;
+                }
+                case 8: {
+                    Object[] key = section();
+                    rows = esql.executeUpdate("DELETE FROM enroll WHERE " + SECTION + " AND sid = ?", append(key, id("Enter student sid: ")));
+                    break;
+                }
+                case 9: {
+                    Object[] key = section();
+                    int assignment = id("Enter assignment id: ");
+                    int sid = id("Enter student sid: ");
+                    rows = esql.executeUpdate("DELETE FROM assign WHERE " + SECTION + " AND id = ? AND sid = ?", append(key, assignment, sid));
+                    break;
+                }
+                case 10: return;
+                default: return;
             }
-            case 9: {
-               query = null;
-               break;
+            changed(rows, "deleted");
+        } catch (Exception error) { reportError(error); }
+    }
+
+    public static void Query9(EmbeddedSQL esql) {
+        try {
+            System.out.println("Search records\n1. professor\n2. course offerings\n3. department staff/manager"
+                + "\n4. student enrollments\n5. assignments\n6. section roster\n7. submitted ungraded work\n9. Exit");
+            int choice = integer("Enter table choice: ", 1, 9);
+            switch (choice) {
+                case 1: {
+                    int pid = id("Enter professor pid: ");
+                    esql.require("SELECT 1 FROM professor WHERE pid = ?", "Professor does not exist.", pid);
+                    int selection = integer("1. Courses taught\n2. Departments\nChoose: ", 1, 2);
+                    if (selection == 1) esql.executeQuery("SELECT * FROM teach WHERE pid = ? ORDER BY term, cid, sectionnumber", pid);
+                    else esql.executeQuery("SELECT D.did, D.name FROM worksin W JOIN department D ON D.did = W.did WHERE W.pid = ? ORDER BY D.did", pid);
+                    break;
+                }
+                case 2: {
+                    int cid = id("Enter course cid: ");
+                    String term = term();
+                    esql.require("SELECT 1 FROM course WHERE cid = ?", "Course does not exist.", cid);
+                    esql.executeQuery("SELECT * FROM teach WHERE cid = ? AND term = ? ORDER BY pid, sectionnumber", cid, term);
+                    break;
+                }
+                case 3: {
+                    int did = id("Enter department did: ");
+                    esql.require("SELECT 1 FROM department WHERE did = ?", "Department does not exist.", did);
+                    int selection = integer("1. All professors\n2. Manager\nChoose: ", 1, 2);
+                    if (selection == 1) esql.executeQuery("SELECT P.pid, P.name FROM worksin W JOIN professor P ON P.pid = W.pid WHERE W.did = ? ORDER BY P.pid", did);
+                    else esql.executeQuery("SELECT P.pid, P.name FROM department D JOIN professor P ON P.pid = D.manageby WHERE D.did = ?", did);
+                    break;
+                }
+                case 4: {
+                    int sid = id("Enter student sid: ");
+                    esql.require("SELECT 1 FROM student WHERE sid = ?", "Student does not exist.", sid);
+                    esql.executeQuery("SELECT * FROM enroll WHERE sid = ? ORDER BY term, cid, pid, sectionnumber", sid);
+                    break;
+                }
+                case 5: {
+                    Object[] key = section();
+                    esql.require("SELECT 1 FROM teach WHERE " + SECTION, "Section does not exist.", key);
+                    int selection = integer("1. All assignments\n2. Ongoing assignments\nChoose: ", 1, 2);
+                    if (selection == 1) esql.executeQuery("SELECT * FROM assignment WHERE " + SECTION + " ORDER BY id", key);
+                    else esql.executeQuery("SELECT * FROM assignment WHERE " + SECTION + " AND duedate >= ? ORDER BY duedate, id",
+                                           append(key, Date.valueOf(LocalDate.now())));
+                    break;
+                }
+                case 6: {
+                    Object[] key = section();
+                    esql.require("SELECT 1 FROM teach WHERE " + SECTION, "Section does not exist.", key);
+                    esql.executeQuery("SELECT S.sid, S.name FROM enroll E JOIN student S ON S.sid = E.sid "
+                        + "WHERE E.pid = ? AND E.cid = ? AND E.sectionnumber = ? AND E.term = ? ORDER BY S.sid", key);
+                    break;
+                }
+                case 7: {
+                    Object[] key = section();
+                    esql.require("SELECT 1 FROM teach WHERE " + SECTION, "Section does not exist.", key);
+                    esql.executeQuery("SELECT S.sid, S.name, A.id FROM assign A JOIN student S ON S.sid = A.sid "
+                        + "WHERE A.pid = ? AND A.cid = ? AND A.sectionnumber = ? AND A.term = ? "
+                        + "AND A.grade IS NULL AND A.turnindate IS NOT NULL ORDER BY A.id, S.sid", key);
+                    break;
+                }
+                case 9: return;
+                default: throw new IllegalArgumentException("Choose one of the listed search options.");
             }
-         }
-         if (query != null) {
-            esql.executeUpdate(query);
-            System.out.println ("\tRecord inserted");
-         }
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end QueryExample
-   
-   public static void Query1(EmbeddedSQL esql){
-      try{
-         String query = "SELECT AVG(A.grade) FROM assign A WHERE A.id = ";
-         System.out.print("\tEnter assignment id: ");
-         String input = in.readLine();
-         query += input;
-
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end Query1
-
-   public static void Query2(EmbeddedSQL esql){
-      try{
-         String query = "SELECT SUM(A.grade * AM.weight)::numeric / NULLIF(SUM(AM.weight), 0) " +
-               "FROM assign A " +
-               "JOIN assignment AM " +
-               "ON A.pid = AM.pid " +
-               "AND A.cid = AM.cid " +
-               "AND A.sectionnumber = AM.sectionnumber " +
-               "AND A.term = AM.term " +
-               "AND A.id = AM.id " +
-               "JOIN student S ON A.sid = S.sid " +
-               "JOIN professor P ON A.pid = P.pid " +
-               "JOIN course C ON A.cid = C.cid " +
-               "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
-               "JOIN department D ON T.dept = D.did " +
-               "WHERE LOWER(S.name) = LOWER('";
-
-         System.out.print("\tEnter student name: ");
-         String input1 = in.readLine();
-         query += input1 + "')";
-
-         query += " AND LOWER(P.name) = LOWER('";
-         System.out.print("\tEnter professor name: ");
-         String input2 = in.readLine();
-         query += input2 + "')";
-
-         query += " AND LOWER(D.name) = LOWER('";
-         System.out.print("\tEnter department name: ");
-         String input6 = in.readLine();
-         query += input6 + "')";
-
-         query += " AND C.coursenumber = ";
-         System.out.print("\tEnter course number: ");
-         String input3 = in.readLine();
-         query += input3;
-
-         query += " AND A.sectionnumber = ";
-         System.out.print("\tEnter course section number: ");
-         String input4 = in.readLine();
-         query += input4;
-
-         query += " AND LOWER(A.term) = LOWER('";
-         System.out.print("\tEnter course term: ");
-         String input5 = in.readLine();
-         query += input5 + "')";
-         query += " AND A.grade IS NOT NULL";
-
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end Query2
-
-   public static void Query3(EmbeddedSQL esql){
-      try{
-         String query = "SELECT S.unitRequirement - (SELECT SUM(C.unit) as total_units FROM enroll E JOIN course C ON E.cid = C.cid) FROM student S WHERE S.sid = ";
-         System.out.print("\tEnter student sid: ");
-         String input = in.readLine();
-         query += input;
-
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end Query3
-
-   public static void Query4(EmbeddedSQL esql){
-      try{
-         String query = "SELECT S.sid, S.name, D.name " +
-                        "FROM student S, department D " +
-                        "WHERE S.dept = D.did AND NOT EXISTS (" +
-                           "SELECT * " +
-                           "FROM teach T " +
-                           "WHERE T.dept = S.dept AND NOT EXISTS (" +
-                              "SELECT * " +
-                              "FROM enroll E " +
-                              "WHERE E.sid = S.sid AND E.cid = T.cid))";
-
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end Query4
-
-   public static void Query5(EmbeddedSQL esql){
-      try{
-         String query = "SELECT S.sid, S.name, A.grade " +
-               "FROM student S " +
-               "JOIN assign A ON S.sid = A.sid " +
-               "JOIN professor P ON P.pid = A.pid " +
-               "JOIN course C ON A.cid = C.cid " +
-               "JOIN teach T ON A.pid = T.pid AND A.cid = T.cid AND A.sectionnumber = T.sectionnumber AND A.term = T.term " +
-               "JOIN department D ON T.dept = D.did " +
-               "WHERE LOWER(P.name) = LOWER('";
-               
-         System.out.print("\tEnter professor name: ");
-         String input = in.readLine();
-         query += input + "')";
-
-         query += " AND LOWER(D.name) = LOWER('";
-         System.out.print("\tEnter department name: ");
-         String input6 = in.readLine();
-         query += input6 + "') AND C.coursenumber = ";
-
-         System.out.print("\tEnter course number: ");
-         String input2 = in.readLine();
-         query += input2 + " AND A.sectionnumber = ";
-
-         System.out.print("\tEnter course section number: ");
-         String input3 = in.readLine();
-         query += input3 + " AND LOWER(A.term) = LOWER('";
-
-         System.out.print("\tEnter course term: ");
-         String input4 = in.readLine();
-         query += input4 + "') AND A.id = ";
-
-         System.out.print("\tEnter assignment id: ");
-         String input5 = in.readLine();
-
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end Query5
-
-   public static void Query6(EmbeddedSQL esql){
-      try{
-         String query = "SELECT * FROM assign A WHERE A.turnindate = NULL AND A.sid = ";
-         System.out.print("\tEnter student id: ");
-         String input = in.readLine();
-         query += input;
-
-         int rowCount = esql.executeQuery(query);
-         System.out.println ("total row(s): " + rowCount);
-      }catch(Exception e){
-         System.err.println (e.getMessage());
-      }
-   }//end Query6
-
-   public static void Query7(EmbeddedSQL esql) {
-   try {
-      System.out.println("\t--- Update Record ---");
-      System.out.println("\t1. professor (name)");
-      System.out.println("\t2. course (coursenumber, unit)");
-      System.out.println("\t3. department (name, manageby)");
-      System.out.println("\t4. student (name, dept, unitrequirement)");
-      System.out.println("\t5. teach (dept)");
-      System.out.println("\t6. assignment (weight, duedate)");
-      System.out.println("\t7. assign (grade, turnindate)");
-      System.out.println("\t8. < EXIT");
-      System.out.print("\tEnter table choice (1-8): ");
-      int choice = Integer.parseInt(in.readLine());
-
-      String query = null;
-      switch (choice) {
-         // professor: update name by pid
-         case 1: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            if (esql.executeQuery("SELECT 1 FROM professor WHERE pid = " + pid) == 0) {
-               System.out.println("\tError: Professor with pid " + pid + " does not exist.");
-               break;
-            }
-            System.out.print("\tEnter new professor name: ");
-            String name = in.readLine();
-            query = "UPDATE professor SET name = '" + name + "' WHERE pid = " + pid;
-            break;
-         }
-         // course: update coursenumber and unit by cid
-         case 2: {
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            if (esql.executeQuery("SELECT 1 FROM course WHERE cid = " + cid) == 0) {
-               System.out.println("\tError: Course with cid " + cid + " does not exist.");
-               break;
-            }
-            System.out.print("\tEnter new course number: ");
-            String coursenumber = in.readLine();
-            System.out.print("\tEnter new course units: ");
-            String unit = in.readLine();
-            query = "UPDATE course SET coursenumber = " + coursenumber + ", unit = " + unit + " WHERE cid = " + cid;
-            break;
-         }
-         // department: update name and manageby by did
-         case 3: {
-            System.out.print("\tEnter department did: ");
-            String did = in.readLine();
-            if (esql.executeQuery("SELECT 1 FROM department WHERE did = " + did) == 0) {
-               System.out.println("\tError: Department with did " + did + " does not exist.");
-               break;
-            }
-            System.out.print("\tEnter new department name: ");
-            String name = in.readLine();
-            System.out.print("\tEnter new manager pid: ");
-            String manageBy = in.readLine();
-
-            String nameCheck = "SELECT 1 FROM department WHERE LOWER(name) = LOWER('" + name + "') AND did != " + did;
-            String worksinCheck = "SELECT 1 FROM worksin WHERE pid = " + manageBy + " AND did = " + did;
-
-            if (esql.executeQuery(nameCheck) > 0) {
-               System.out.println("\tError: Another department already uses name '" + name + "'.");
-            } else if (esql.executeQuery(worksinCheck) == 0) {
-               System.out.println("\tError: Professor " + manageBy + " does not work in department " + did + ".");
-            } else {
-               query = "UPDATE department SET name = '" + name + "', manageby = " + manageBy + " WHERE did = " + did;
-            }
-            break;
-         }
-         // student: update name, dept, unitrequirement by sid
-         case 4: {
-            System.out.print("\tEnter student sid: ");
-            String sid = in.readLine();
-            if (esql.executeQuery("SELECT 1 FROM student WHERE sid = " + sid) == 0) {
-               System.out.println("\tError: Student with sid " + sid + " does not exist.");
-               break;
-            }
-            System.out.print("\tEnter new student name: ");
-            String name = in.readLine();
-            System.out.print("\tEnter new department did: ");
-            String dept = in.readLine();
-            System.out.print("\tEnter new units requirement: ");
-            String unitRequirement = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM department WHERE did = " + dept) == 0) {
-               System.out.println("\tError: Department with did " + dept + " does not exist.");
-            } else {
-               query = "UPDATE student SET name = '" + name + "', dept = " + dept + ", unitrequirement = " + unitRequirement + " WHERE sid = " + sid;
-            }
-            break;
-         }
-         // teach: update dept by (pid, cid, sectionnumber, term)
-         case 5: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-
-            String teachCheck = "SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
-            if (esql.executeQuery(teachCheck) == 0) {
-               System.out.println("\tError: Teach record not found.");
-               break;
-            }
-
-            System.out.print("\tEnter new department did: ");
-            String dept = in.readLine();
-            String worksinCheck = "SELECT 1 FROM worksin WHERE pid = " + pid + " AND did = " + dept;
-            if (esql.executeQuery("SELECT 1 FROM department WHERE did = " + dept) == 0) {
-               System.out.println("\tError: Department with did " + dept + " does not exist.");
-            } else if (esql.executeQuery(worksinCheck) == 0) {
-               System.out.println("\tError: Professor " + pid + " does not work in department " + dept + ".");
-            } else {
-               query = "UPDATE teach SET dept = " + dept + " WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'";
-            }
-            break;
-         }
-         // assignment: update weight and duedate by (pid, cid, sectionnumber, term, id)
-         case 6: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-            System.out.print("\tEnter assignment id: ");
-            String id = in.readLine();
-
-            String assignmentCheck = "SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND id = " + id;
-            if (esql.executeQuery(assignmentCheck) == 0) {
-               System.out.println("\tError: Assignment not found.");
-               break;
-            }
-
-            System.out.print("\tEnter new weight: ");
-            String weight = in.readLine();
-            System.out.print("\tEnter new due date: ");
-            String duedate = in.readLine();
-            String dueSql;
-            if (duedate == null || duedate.trim().isEmpty()) {
-               dueSql = "NULL";
-            } else {
-               String cleanedDate = duedate.trim();
-               try {
-                  java.time.LocalDate.parse(cleanedDate);
-                  dueSql = "'" + cleanedDate.replace("'", "''") + "'";
-               } catch (java.time.format.DateTimeParseException ex) {
-                  System.out.println("\tError: Invalid date format. Expected YYYY-MM-DD.");
-                  query = null;
-                  break;
-               }
-            }
-
-            query = "UPDATE assignment SET weight = " + weight + ", duedate = " + dueSql + " WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'" + " AND id = " + id;
-            break;
-         }
-         // assign: update grade and turnindate by (pid, cid, sectionnumber, term, id, sid)
-         case 7: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-            System.out.print("\tEnter assignment id: ");
-            String id = in.readLine();
-            System.out.print("\tEnter student sid: ");
-            String sid = in.readLine();
-
-            String check = "SELECT 1 FROM assign WHERE pid = " + pid +" AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'" + " AND id = " + id + " AND sid = " + sid;
-            if (esql.executeQuery(check) == 0) {
-               System.out.println("\tError: Assignment record for student " + sid + " not found.");
-               break;
-            }
-
-            System.out.print("\tEnter new grade: ");
-            String grade = in.readLine();
-            String gradeSql = grade.isEmpty() ? "NULL" : grade;
-            System.out.print("\tEnter new turn in date: ");
-            String turnin = in.readLine();
-
-            String turninSql;
-            if (turnin == null || turnin.isEmpty()) {
-               turninSql = "NULL";
-            } else {
-               try {
-                  java.time.LocalDate.parse(turnin);
-                  turninSql = "'" + turnin + "'";
-               } catch (java.time.format.DateTimeParseException ex) {
-                  System.out.println("\tError: Turn-in date must be a valid date in YYYY-MM-DD format.");
-                  query = null;
-                  break;
-               }
-            }
-
-            query = "UPDATE assign SET grade = " + gradeSql + ", turnindate = " + turninSql + " WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'" + " AND id = " + id + " AND sid = " + sid;
-            break;
-         }
-         case 8:
-            break;
-      }
-
-      if (query != null) {
-         esql.executeUpdate(query);
-         System.out.println("\tRecord updated.");
-      }
-   } catch (Exception e) {
-      System.err.println(e.getMessage());
-   }
+        } catch (Exception error) { reportError(error); }
+    }
 }
-
-public static void Query8(EmbeddedSQL esql) {
-   try {
-      System.out.println("\t--- Delete Record ---");
-      System.out.println("\t1. professor");
-      System.out.println("\t2. course");
-      System.out.println("\t3. department");
-      System.out.println("\t4. worksin");
-      System.out.println("\t5. student");
-      System.out.println("\t6. teach");
-      System.out.println("\t7. assignment");
-      System.out.println("\t8. enroll");
-      System.out.println("\t9. assign");
-      System.out.println("\t10. < EXIT");
-      System.out.print("\tEnter table choice (1-10): ");
-      int choice = Integer.parseInt(in.readLine());
-
-      String query = null;
-      switch (choice) {
-         // professor
-         case 1: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM professor WHERE pid = " + pid) == 0) {
-               System.out.println("\tError: A professor with pid " + pid + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM department WHERE manageby = " + pid) > 0) {
-               System.out.println("\tError: Cannot delete professor " + pid + " because they manage a department.");
-            } else if (esql.executeQuery("SELECT 1 FROM worksin WHERE pid = " + pid) > 0) {
-               System.out.println("\tError: Cannot delete professor " + pid + " because they still have worksin records.");
-            } else if (esql.executeQuery("SELECT 1 FROM teach WHERE pid = " + pid) > 0) {
-               System.out.println("\tError: Cannot delete professor " + pid + " because they still have teaching records.");
-            } else {
-               query = "DELETE FROM professor WHERE pid = " + pid;
-            }
-            break;
-         }
-         // course
-         case 2: {
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM course WHERE cid = " + cid) == 0) {
-               System.out.println("\tError: A Course with cid " + cid + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM teach WHERE cid = " + cid) > 0) {
-               System.out.println("\tError: Cannot delete course " + cid + " because it still have teaching records.");
-            } else {
-               query = "DELETE FROM course WHERE cid = " + cid;
-            }
-            break;
-         }
-         // department
-         case 3: {
-            System.out.print("\tEnter department did: ");
-            String did = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM department WHERE did = " + did) == 0) {
-               System.out.println("\tError: A Department with did " + did + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM worksin WHERE did = " + did) > 0) {
-               System.out.println("\tError: Cannot delete department " + did + " because there are professors working in it.");
-            } else if (esql.executeQuery("SELECT 1 FROM student WHERE dept = " + did) > 0) {
-               System.out.println("\tError: Cannot delete department " + did + " because there are students in it.");
-            } else if (esql.executeQuery("SELECT 1 FROM teach WHERE dept = " + did) > 0) {
-               System.out.println("\tError: Cannot delete department " + did + " because it still have teaching records.");
-            } else {
-               boolean prevAutoCommit = esql._connection.getAutoCommit();
-               try {
-                  esql._connection.setAutoCommit(false);
-
-                  esql.executeUpdate("DELETE FROM department WHERE did = " + did);
-                  esql.executeUpdate("DELETE FROM worksin WHERE did = " + did);
-
-                  esql._connection.commit();
-                  System.out.println("\tDepartment and manager worksin record deleted.");
-               } catch (Exception txEx) {
-                  esql._connection.rollback();
-                  throw txEx;
-               } finally {
-                  esql._connection.setAutoCommit(prevAutoCommit);
-               }
-            }
-            break;
-         }
-         // works in
-         case 4: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM worksin WHERE pid = " + pid + " AND cid = " + cid) == 0) {
-               System.out.println("\tError: A works in relation with pid " + pid + " and cid" + cid + " does not exist.");
-            }
-            else {
-               query = "DELETE FROM worksin WHERE pid = " + pid + " AND cid = " + cid;
-            }
-            break;            
-         }
-         // student
-         case 5: {
-            System.out.print("\tEnter student sid: ");
-            String sid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM student WHERE sid = " + sid) == 0) {
-               System.out.println("\tError: A Student with sid " + sid + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM enroll WHERE sid = " + sid) > 0) {
-               System.out.println("\tError: Cannot delete student " + sid + " because they are still enrolled in a course.");
-            } else {
-               query = "DELETE FROM student WHERE sid = " + sid;
-            }
-            break;
-         }
-         // teach
-         case 6: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term) == 0) {
-               System.out.println("\tError: A Teach record with pid " + pid + " and cid " + cid + " and section number " + sectionnumber + " and term " + term + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term) > 0) {
-               System.out.println("\tError: Cannot delete teach record because it still contains assignments.");
-            } else if (esql.executeQuery("SELECT 1 FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term) > 0) {
-               System.out.println("\tError: Cannot delete teach record because there are still students enrolled in it.");
-            } else {
-               query = "DELETE FROM teach WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term;
-            }
-            break;
-         }
-         // assignment
-         case 7: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-            System.out.print("\tEnter assignment id: ");
-            String id = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND id = " + id) == 0) {
-               System.out.println("\tError: An Assignment record with pid " + pid + " and cid " + cid + " and section number " + sectionnumber + " and term " + term + " AND id = " + id + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM assign WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND id = " + id) > 0) {
-               System.out.println("\tError: Cannot delete assignment because it is still assigned to students.");
-            } else {
-               query = "DELETE FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND id = " + id;
-            }
-            break;
-         }
-         // enroll
-         case 8: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-            System.out.print("\tEnter student sid: ");
-            String sid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND sid = " + sid) == 0) {
-               System.out.println("\tError: A Enroll record with pid " + pid + " and cid " + cid + " and section number " + sectionnumber + " and term " + term + " AND sid = " + sid + " does not exist.");
-            } else if (esql.executeQuery("SELECT 1 FROM assign WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND sid = " + sid) > 0) {
-               System.out.println("\tError: Cannot delete enrollment record because this student is still assigned an assignment.");
-            } else {
-               query = "DELETE FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND sid = " + sid;
-            }
-            break;
-         }
-         // assign
-         case 9: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-            System.out.print("\tEnter assignment id: ");
-            String id = in.readLine();
-            System.out.print("\tEnter student sid: ");
-            String sid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM assign WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND id = " + id + " AND sid = " + sid) == 0) {
-               System.out.println("\tError: An Assignment record with pid " + pid + " and cid " + cid + " and section number " + sectionnumber + " and term " + term + " AND id = " + id + " AND sid = " + sid + " does not exist.");
-            } else {
-               query = "DELETE FROM assign WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = " + term + " AND id = " + id + " AND sid = " + sid;
-            }
-            break;
-         }
-         case 10:
-            break;
-      }
-
-      if (query != null) {
-         esql.executeUpdate(query);
-         System.out.println("\tRecord deleted.");
-      }
-   } catch (java.sql.SQLException sqlEx) {
-      if ("23503".equals(sqlEx.getSQLState())) {
-         System.out.println("\tError: Deletion blocked because other records still reference this entry.");
-      } else {
-         System.out.println("\tDatabase Error: " + sqlEx.getMessage());
-      }
-   } catch (Exception e) {
-      System.out.println("\tError: " + e.getMessage());
-   }
-}
-
-public static void Query9(EmbeddedSQL esql) {
-   try {
-      System.out.println("\t--- Search Records ---");
-      System.out.println("\t1. professor (courses and departments)");
-      System.out.println("\t2. course (offerings)");
-      System.out.println("\t3. department (professors and manager)");
-      System.out.println("\t4. student (enrolled courses)");
-      System.out.println("\t5. assignment (ongoing)");
-      System.out.println("\t6. enroll (roster)");
-      System.out.println("\t7. grading");
-      System.out.println("\t9. < EXIT");
-      System.out.print("\tEnter table choice (1-9): ");
-      int choice = Integer.parseInt(in.readLine());
-
-      String query = null;
-      switch (choice) {
-         // print courses and departments
-         case 1: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM professor WHERE pid = " + pid) == 0) {
-               System.out.println("\tError: A professor with pid " + pid + " does not exist.");
-            }
-            System.out.println("\t1. Find courses taught by this professor");
-            System.out.println("\t2. Find departments this professor works in");
-            System.out.print("\tEnter table choice (1-2): ");
-            int selection = Integer.parseInt(in.readLine());
-
-            switch (selection) {
-               case 1: {
-                  query = "SELECT * FROM teach T WHERE T.pid = " + pid;
-               }
-               case 2: {
-                  query = "SELECT D.name FROM worksin W, department D WHERE W.pid = " + pid;
-               }
-            }
-            break;
-         }
-         // print offerings
-         case 2: {
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM course WHERE cid = " + cid) == 0) {
-               System.out.println("\tError: A course with cid " + cid + " does not exist.");
-            }
-            System.out.print("\tEnter term to find courses offered: ");
-            String term = in.readLine();
-
-            query = "SELECT * FROM teach T WHERE T.cid = " + cid + " AND term = '" + term + "'";
-            break;
-         }
-         // print professors and manager
-         case 3: {
-            System.out.print("\tEnter department did: ");
-            String did = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM department WHERE did = " + did) == 0) {
-               System.out.println("\tError: A department with did " + did + " does not exist.");
-            }
-
-            System.out.println("\t1. List all professors in this department");
-            System.out.println("\t2. List department manager");
-            System.out.print("\tEnter table choice (1-2): ");
-            int selection = Integer.parseInt(in.readLine());
-
-            switch (selection) {
-               case 1: {
-                  query = "SELECT P.pid, P.name FROM worksin W, professor P WHERE W.did = " + did;
-               }
-               case 2: {
-                  query = "SELECT P.pid, P.name FROM worksin W, professor P WHERE W.did = " + did + " AND manageby = P.pid" ;
-               }
-            }
-            break;
-         }
-         // print enroll
-         case 4: {
-            System.out.print("\tEnter student sid: ");
-            String sid = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM student WHERE sid = " + sid) == 0) {
-               System.out.println("\tError: A student with sid " + sid + " does not exist.");
-            }
-
-            query = "SELECT * FROM enroll E WHERE E.sid = " + sid;
-            break;
-         }
-         // print assignments
-         case 5: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM assignment WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'") == 0) {
-               System.out.println("\tError: An assignment in this course does not exist.");
-            }
-
-            System.out.println("\t1. List all assignments in this course");
-            System.out.println("\t2. List ongoing assignments");
-            System.out.print("\tEnter table choice (1-2): ");
-            int selection = Integer.parseInt(in.readLine());
-
-            switch (selection) {
-               case 1: {
-                  query = "SELECT * FROM assignment A WHERE A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "'";
-               }
-               case 2: {
-                  java.time.LocalDate currentDate = java.time.LocalDate.now();
-                  query = "SELECT * FROM assignment A WHERE A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "' AND A.duedate >= '" + currentDate + "'";
-               }
-            }
-            break;
-         }
-         // print roster
-         case 6: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM enroll WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "'") == 0) {
-               System.out.println("\tError: A roster for this course does not exist.");
-            }
-
-            query = "SELECT S.sid, S.name FROM enroll E, student S WHERE E.sid = S.sid AND E.pid = " + pid + " AND E.cid = " + cid + " AND E.sectionnumber = " + sectionnumber + " AND E.term = '" + term + "'";
-            break;
-         }
-         // list ungraded assignments
-         case 7: {
-            System.out.print("\tEnter professor pid: ");
-            String pid = in.readLine();
-            System.out.print("\tEnter course cid: ");
-            String cid = in.readLine();
-            System.out.print("\tEnter course section number: ");
-            String sectionnumber = in.readLine();
-            System.out.print("\tEnter term: ");
-            String term = in.readLine();
-
-            if (esql.executeQuery("SELECT 1 FROM assign WHERE pid = " + pid + " AND cid = " + cid + " AND sectionnumber = " + sectionnumber + " AND term = '" + term + "' AND grade IS NULL AND turnindate IS NOT NULL") == 0) {
-               System.out.println("\tError: All turned in assignments for this course are graded.");
-            }
-
-            query = "SELECT S.sid, S.name, A.id FROM assign A, student S WHERE A.sid = S.sid AND A.pid = " + pid + " AND A.cid = " + cid + " AND A.sectionnumber = " + sectionnumber + " AND A.term = '" + term + "' AND A.grade IS NULL AND A.turnindate IS NOT NULL";
-            break;
-         }
-         case 9:
-            break;
-      }
-      if (query != null) {
-         int rowCount = esql.executeQuery(query);
-         System.out.println("Total row(s): " + rowCount);
-      }
-   } catch (Exception e) {
-      System.err.println(e.getMessage());
-   }
-   
-}
-
-}//end EmbeddedSQL
