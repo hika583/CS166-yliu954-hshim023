@@ -1,4 +1,7 @@
 import java.math.BigDecimal;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.DriverManager;
@@ -13,6 +16,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 
 /** JDBC operations used by the grade database's graphical interface. */
 public class GradeDatabase implements AutoCloseable {
@@ -99,6 +104,17 @@ public class GradeDatabase implements AutoCloseable {
         public Rows(String[] columns, List<Object[]> rows) { this.columns = columns; this.rows = rows; }
     }
 
+    public static final class Session {
+        public final String username;
+        public final boolean staff;
+        public final Integer sid;
+        private Session(String username, boolean staff, Integer sid) {
+            this.username = username;
+            this.staff = staff;
+            this.sid = sid;
+        }
+    }
+
     private static Field field(String name, String label, Kind kind, boolean key) {
         return new Field(name, label, kind, key, false);
     }
@@ -173,7 +189,10 @@ public class GradeDatabase implements AutoCloseable {
     }
 
     private final Connection connection;
+    private Session currentSession;
+    private static final int PASSWORD_ITERATIONS = 120000;
     private static final String SECTION = "pid = ? AND cid = ? AND sectionnumber = ? AND term = ?";
+    private static final Field[] SECTION_FIELDS = Arrays.copyOf(sectionFields(field("id", "Assignment ID", Kind.ID, false)), 4);
 
     public GradeDatabase(String dbname, String port, String user) throws SQLException {
         if (dbname == null || dbname.trim().isEmpty() || user == null || user.trim().isEmpty()) {
@@ -203,6 +222,7 @@ public class GradeDatabase implements AutoCloseable {
                 else if (value instanceof Integer) statement.setInt(i + 1, (Integer) value);
                 else if (value instanceof BigDecimal) statement.setBigDecimal(i + 1, (BigDecimal) value);
                 else if (value instanceof Date) statement.setDate(i + 1, (Date) value);
+                else if (value instanceof byte[]) statement.setBytes(i + 1, (byte[]) value);
                 else statement.setString(i + 1, (String) value);
             }
             return statement;
@@ -307,7 +327,112 @@ public class GradeDatabase implements AutoCloseable {
         return "Record " + action + ".";
     }
 
+    private static String username(String value) {
+        String name = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        if (!name.matches("[a-z0-9._-]{3,64}")) {
+            throw new IllegalArgumentException("Username must be 3-64 letters, numbers, periods, underscores, or hyphens.");
+        }
+        return name;
+    }
+
+    private static void checkPassword(char[] password) {
+        if (password == null || password.length < 8 || password.length > 256) {
+            throw new IllegalArgumentException("Password must be 8-256 characters.");
+        }
+    }
+
+    private static byte[] passwordHash(char[] password, byte[] salt, int iterations) {
+        PBEKeySpec specification = new PBEKeySpec(password, salt, iterations, 256);
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(specification).getEncoded();
+        } catch (GeneralSecurityException error) {
+            throw new IllegalStateException("Password hashing is unavailable in this Java installation.");
+        } finally { specification.clearPassword(); }
+    }
+
+    public synchronized boolean hasAccounts() throws SQLException {
+        return exists("SELECT 1 FROM app_account LIMIT 1");
+    }
+
+    public synchronized Session login(String name, char[] password) throws SQLException {
+        currentSession = null;
+        String normalized = username(name);
+        if (password == null || password.length == 0 || password.length > 256) {
+            throw new IllegalArgumentException("Invalid username or password.");
+        }
+        byte[] salt = new byte[16];
+        byte[] storedHash = new byte[32];
+        int iterations = PASSWORD_ITERATIONS;
+        boolean found = false;
+        boolean staff = false;
+        Integer sid = null;
+        try (PreparedStatement statement = prepare("SELECT salt, password_hash, iterations, role, sid FROM app_account WHERE username = ?", normalized);
+             ResultSet result = statement.executeQuery()) {
+            if (result.next()) {
+                found = true;
+                salt = result.getBytes("salt");
+                storedHash = result.getBytes("password_hash");
+                iterations = result.getInt("iterations");
+                staff = "staff".equals(result.getString("role"));
+                int student = result.getInt("sid");
+                if (!result.wasNull()) sid = student;
+            }
+        }
+        byte[] candidate = passwordHash(password, salt, iterations);
+        boolean matches = MessageDigest.isEqual(storedHash, candidate);
+        Arrays.fill(candidate, (byte) 0);
+        Arrays.fill(storedHash, (byte) 0);
+        if (!found || !matches) throw new IllegalArgumentException("Invalid username or password.");
+        currentSession = new Session(normalized, staff, sid);
+        return currentSession;
+    }
+
+    public synchronized void logout() { currentSession = null; }
+    public synchronized Session session() { return currentSession; }
+
+    private Session requireSession() {
+        if (currentSession == null) throw new IllegalArgumentException("Log in first.");
+        return currentSession;
+    }
+
+    private void requireStaff() {
+        if (!requireSession().staff) throw new IllegalArgumentException("Staff login required.");
+    }
+
+    private void insertAccount(String name, char[] password, String role, Integer sid) throws SQLException {
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        byte[] hash = passwordHash(password, salt, PASSWORD_ITERATIONS);
+        try {
+            execute("INSERT INTO app_account (username, salt, password_hash, iterations, role, sid) VALUES (?, ?, ?, ?, ?, ?)",
+                    name, salt, hash, PASSWORD_ITERATIONS, role, sid);
+        } finally { Arrays.fill(hash, (byte) 0); }
+    }
+
+    public synchronized void bootstrapStaff(String name, char[] password) throws SQLException {
+        String normalized = username(name);
+        checkPassword(password);
+        transaction(() -> {
+            execute("LOCK TABLE app_account IN EXCLUSIVE MODE");
+            require("SELECT 1 FROM pg_database WHERE datname = current_database() "
+                    + "AND datdba = (SELECT oid FROM pg_roles WHERE rolname = current_user)",
+                    "Only the database owner can create the first staff account.");
+            if (hasAccounts()) throw new IllegalArgumentException("Accounts already exist. Log in with a staff account.");
+            insertAccount(normalized, password, "staff", null);
+        });
+    }
+
+    public synchronized void createStudentAccount(String name, char[] password, int sid) throws SQLException {
+        requireStaff();
+        String normalized = username(name);
+        checkPassword(password);
+        if (sid < 1) throw new IllegalArgumentException("Student ID must be a positive whole number.");
+        require("SELECT 1 FROM student WHERE sid = ?", "Student does not exist.", sid);
+        insertAccount(normalized, password, "student", sid);
+    }
+
     public synchronized Rows list(Entity entity, String search) throws SQLException {
+        requireStaff();
         String sql = "SELECT * FROM " + entity.table;
         List<Object> values = new ArrayList<>();
         if (search != null && !search.trim().isEmpty()) {
@@ -323,6 +448,7 @@ public class GradeDatabase implements AutoCloseable {
     }
 
     public synchronized String insert(Entity entity, Object[] fullValues) throws SQLException {
+        requireStaff();
         Object[] values = validate(entity.fields, fullValues);
         if (entity == Entity.DEPARTMENT) {
             require("SELECT 1 FROM professor WHERE pid = ?", "Manager professor does not exist.", values[2]);
@@ -337,6 +463,7 @@ public class GradeDatabase implements AutoCloseable {
             Object[] section = Arrays.copyOf(values, 4);
             transaction(() -> {
                 require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", section);
+                if (entity == Entity.ASSIGNMENT) requireDraft(section);
                 insertRow(entity, values);
                 if (entity == Entity.ASSIGNMENT) {
                     execute("INSERT INTO assign (pid, cid, sectionnumber, term, id, sid, grade, turnindate) "
@@ -355,6 +482,7 @@ public class GradeDatabase implements AutoCloseable {
     }
 
     public synchronized String update(Entity entity, Object[] fullValues) throws SQLException {
+        requireStaff();
         Object[] values = validate(entity.fields, fullValues);
         if (entity == Entity.WORKSIN || entity == Entity.ENROLL) {
             return "This table has only key fields. Delete and reinsert the record to change its keys.";
@@ -369,6 +497,7 @@ public class GradeDatabase implements AutoCloseable {
             int[] rows = {0};
             transaction(() -> {
                 require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", Arrays.copyOf(values, 4));
+                requireDraft(Arrays.copyOf(values, 4));
                 rows[0] = updateRow(entity, values);
             });
             return changed(rows[0], "updated");
@@ -382,6 +511,7 @@ public class GradeDatabase implements AutoCloseable {
     }
 
     public synchronized String delete(Entity entity, Object[] fullValues) throws SQLException {
+        requireStaff();
         Object[] values = validate(entity.fields, fullValues);
         if (entity == Entity.DEPARTMENT) {
             Object did = values[0];
@@ -396,11 +526,87 @@ public class GradeDatabase implements AutoCloseable {
             });
             return "Record deleted.";
         }
+        if (entity == Entity.ASSIGNMENT) {
+            Object[] section = Arrays.copyOf(values, 4);
+            int[] rows = {0};
+            transaction(() -> {
+                require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", section);
+                requireDraft(section);
+                rows[0] = execute("DELETE FROM assignment WHERE " + keyWhere(entity), keys(entity, values));
+            });
+            return changed(rows[0], "deleted");
+        }
         return changed(execute("DELETE FROM " + entity.table + " WHERE " + keyWhere(entity), keys(entity, values)), "deleted");
     }
 
+    private void requireDraft(Object[] section) throws SQLException {
+        if (exists("SELECT 1 FROM grading_scheme WHERE " + SECTION, section)) {
+            throw new IllegalArgumentException("This grading scheme is finalized. Reopen it before editing assignments.");
+        }
+    }
+
+    public synchronized String schemeStatus(Object[] sectionValues) throws SQLException {
+        requireStaff();
+        Object[] section = validate(SECTION_FIELDS, sectionValues);
+        require("SELECT 1 FROM teach WHERE " + SECTION, "Section does not exist.", section);
+        return exists("SELECT 1 FROM grading_scheme WHERE " + SECTION, section) ? "Finalized" : "Draft";
+    }
+
+    public synchronized String finalizeScheme(Object[] sectionValues) throws SQLException {
+        requireStaff();
+        Object[] section = validate(SECTION_FIELDS, sectionValues);
+        transaction(() -> {
+            require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", section);
+            requireDraft(section);
+            Rows totals = query("SELECT COUNT(*), COALESCE(SUM(weight), 0) FROM assignment WHERE " + SECTION, section);
+            Object[] row = totals.rows.get(0);
+            if (((Number) row[0]).longValue() == 0 || ((BigDecimal) row[1]).compareTo(new BigDecimal("100")) != 0) {
+                throw new IllegalArgumentException("Add at least one assignment and make the weights total exactly 100 before finalizing.");
+            }
+            execute("INSERT INTO grading_scheme (pid, cid, sectionnumber, term) VALUES (?, ?, ?, ?)", section);
+        });
+        return "Grading scheme finalized.";
+    }
+
+    public synchronized String reopenScheme(Object[] sectionValues) throws SQLException {
+        requireStaff();
+        Object[] section = validate(SECTION_FIELDS, sectionValues);
+        transaction(() -> {
+            require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", section);
+            execute("DELETE FROM grading_scheme WHERE " + SECTION, section);
+        });
+        return "Grading scheme reopened. Assignments can be edited.";
+    }
+
+    public synchronized Rows studentCourses() throws SQLException {
+        Session loggedIn = requireSession();
+        if (loggedIn.staff) throw new IllegalArgumentException("Student login required for this view.");
+        return query("SELECT E.pid, E.cid, C.coursenumber, C.unit, E.sectionnumber, E.term, G.current_grade, G.final_grade "
+            + "FROM enroll E JOIN course C ON C.cid = E.cid JOIN enrollment_grades G ON G.pid = E.pid "
+            + "AND G.cid = E.cid AND G.sectionnumber = E.sectionnumber AND G.term = E.term AND G.sid = E.sid WHERE E.sid = ? "
+            + "ORDER BY E.term, E.cid, E.sectionnumber, E.pid", loggedIn.sid);
+    }
+
     public synchronized Rows report(Report report, Object[] fullValues) throws SQLException {
+        Session loggedIn = requireSession();
         Object[] values = validate(report.fields, fullValues);
+        if (!loggedIn.staff) {
+            switch (report) {
+                case AVERAGE:
+                    Object[] enrollment = Arrays.copyOf(values, 5);
+                    enrollment[4] = loggedIn.sid;
+                    require("SELECT 1 FROM enroll WHERE " + SECTION + " AND sid = ?",
+                            "You can only view assignment averages for your enrolled sections.", enrollment);
+                    break;
+                case CURRENT_GRADE:
+                    if (!loggedIn.sid.equals(values[4])) throw new IllegalArgumentException("You can only view your own grades.");
+                    break;
+                case REMAINING_UNITS: case UNSUBMITTED:
+                    if (!loggedIn.sid.equals(values[0])) throw new IllegalArgumentException("You can only view your own records.");
+                    break;
+                default: throw new IllegalArgumentException("Staff login required for this report.");
+            }
+        }
         switch (report) {
             case AVERAGE:
                 require("SELECT 1 FROM assignment WHERE " + SECTION + " AND id = ?", "Assignment does not exist.", values);
@@ -448,6 +654,8 @@ public class GradeDatabase implements AutoCloseable {
             if ("23503".equals(state)) return "A related record is missing, or other records still reference this entry.";
             if ("23502".equals(state)) return "A required field is missing.";
             if ("23514".equals(state) || "22003".equals(state)) return "A value is outside the allowed range.";
+            if ("55000".equals(state)) return "This grading scheme is finalized. Reopen it before editing assignments.";
+            if ("42P01".equals(state)) return "Application tables are missing. Run sql/phase2_features.sql first.";
             if (state != null && state.startsWith("08")) return "Cannot connect to the database, or the connection was lost. Check the server, database, port, and login.";
             if (error.getCause() instanceof ClassNotFoundException) return "PostgreSQL JDBC driver is missing from the classpath.";
             return state == null ? "Database operation failed." : "Database operation failed (SQLSTATE " + state + ").";
@@ -456,6 +664,7 @@ public class GradeDatabase implements AutoCloseable {
     }
 
     @Override public synchronized void close() {
+        currentSession = null;
         try { connection.close(); }
         catch (SQLException error) { System.err.println(errorMessage(error)); }
     }

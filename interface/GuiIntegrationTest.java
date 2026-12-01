@@ -20,6 +20,7 @@ public class GuiIntegrationTest {
     private interface Check { void run() throws Exception; }
     private static final int PID = 9801, DID = 9802, CID = 9803, SID = 9804;
     private static final String FALL = "2028-Fall", WINTER = "2029-Winter";
+    private static final String STAFF_PASSWORD = "TestStaff#166", STUDENT_PASSWORD = "TestStudent#166";
     private static final String[] TABLES = {
         "professor", "course", "department", "worksin", "student", "teach", "assignment", "enroll", "assign"
     };
@@ -45,7 +46,10 @@ public class GuiIntegrationTest {
                 "jdbc:postgresql://" + host + ":" + args[1] + "/" + args[0], args[2], password == null ? "" : password)) {
             db = connection;
             verifySeed();
+            equal("0", value("SELECT count(*) FROM app_account"), "GUI tests need an empty account table");
+            equal("0", value("SELECT count(*) FROM grading_scheme"), "GUI tests need an empty scheme table");
             try {
+                setupAccounts(args);
                 edt(() -> { new GradeExplorer(args[0], args[1], args[2]).start(); return null; });
                 frame = edt(() -> {
                     for (Frame window : Frame.getFrames()) {
@@ -54,11 +58,13 @@ public class GuiIntegrationTest {
                     throw new AssertionError("Application window was not created");
                 });
                 waitIdle(false, errors);
-                require(rowCount("recordsTable") == 6, "Initial student list did not finish loading");
+                authentication();
                 browse();
                 backgroundSearch();
                 reports();
+                studentMode();
                 records();
+                gradingScheme();
                 reopen(args);
                 invalidInput();
                 deleteRecords();
@@ -73,8 +79,42 @@ public class GuiIntegrationTest {
                 } finally { cleanup(); }
             }
             verifySeed();
+            equal("0", value("SELECT count(*) FROM app_account"), "GUI test accounts removed");
+            equal("0", value("SELECT count(*) FROM grading_scheme"), "GUI test schemes removed");
         }
         System.out.println("GUI integration checks passed: " + passed);
+    }
+
+    private static void setupAccounts(String[] args) throws Exception {
+        try (GradeDatabase setup = new GradeDatabase(args[0], args[1], args[2])) {
+            char[] staffPassword = STAFF_PASSWORD.toCharArray(), studentPassword = STUDENT_PASSWORD.toCharArray();
+            try {
+                setup.bootstrapStaff("staff", staffPassword);
+                setup.login("staff", staffPassword);
+                setup.createStudentAccount("student101", studentPassword, 101);
+            } finally {
+                Arrays.fill(staffPassword, '\0');
+                Arrays.fill(studentPassword, '\0');
+            }
+        }
+    }
+
+    private static void authentication() throws Exception {
+        test("GUI login rejects a wrong password then opens the staff view", () -> {
+            setField("loginUsername", "staff");
+            setField("loginPassword", "WrongPassword#166");
+            action("login", true, false);
+            require(edt(() -> component("loginUsername", JTextField.class).isShowing()), "Failed login stays on the login screen");
+            login("staff", STAFF_PASSWORD);
+            require(rowCount("recordsTable") == 6, "Staff's initial student list should load");
+            require(edt(() -> component("loginPassword", JPasswordField.class).getPassword().length == 0), "Password input is cleared after login");
+        });
+    }
+
+    private static void login(String username, String password) throws Exception {
+        setField("loginUsername", username);
+        setField("loginPassword", password);
+        action("login", false, false);
     }
 
     private static void browse() throws Exception {
@@ -186,6 +226,65 @@ public class GuiIntegrationTest {
             require(rowCount("recordsTable") == 1, "Search finishes after releasing the lock");
             equal("101", cell("recordsTable", 0, "sid"), "Search result after background work");
             search("");
+        });
+    }
+
+    private static void studentMode() throws Exception {
+        test("GUI logout clears displayed records and report results", () -> {
+            JTable oldRecords = edt(() -> component("recordsTable", JTable.class));
+            JTable oldReport = edt(() -> component("reportTable", JTable.class));
+            action("logout", false, false);
+            require(edt(() -> component("loginUsername", JTextField.class).isShowing()), "Logout should return to the login screen");
+            clearedTable(oldRecords);
+            clearedTable(oldReport);
+        });
+        test("GUI student mode shows own courses and only the allowed reports", () -> {
+            login("student101", STUDENT_PASSWORD);
+            require(rowCount("studentCoursesTable") == 4, "Student101 has four own sections");
+            readOnly("studentCoursesTable");
+            for (int row = 0; row < 4; row++) {
+                equal("1", value("SELECT count(*) FROM enroll WHERE sid=101 AND pid=? AND cid=? AND sectionnumber=? AND term=?",
+                        Integer.parseInt(cell("studentCoursesTable", row, "pid")),
+                        Integer.parseInt(cell("studentCoursesTable", row, "cid")),
+                        Integer.parseInt(cell("studentCoursesTable", row, "sectionnumber")),
+                        cell("studentCoursesTable", row, "term")), "Displayed section belongs to student101");
+            }
+            edt(() -> {
+                JTabbedPane tabs = component("tabs", JTabbedPane.class);
+                for (int i = 0; i < tabs.getTabCount(); i++) require(!"Records".equals(tabs.getTitleAt(i)), "Students cannot open the record editor");
+                JComboBox reports = component("report", JComboBox.class);
+                require(reports.getItemCount() == 4, "Students should have four permitted reports");
+                for (int i = 0; i < reports.getItemCount(); i++) {
+                    Object item = reports.getItemAt(i);
+                    require(item != GradeDatabase.Report.ASSIGNMENT_ORDER && item != GradeDatabase.Report.ALL_DEPARTMENT_COURSES,
+                            "Peer-identifying reports must not be offered to students");
+                }
+                return null;
+            });
+            report(GradeDatabase.Report.CURRENT_GRADE, "1", "1001", "1", "2026-Fall", "101");
+            equal("101", text("report.sid"), "Student ID is filled from the session");
+            require(!editable("report.sid"), "Student ID cannot be edited in the GUI");
+            number("86", cell("reportTable", 0, "current_grade"), "Student's own current grade");
+            capture("phase2-student.png");
+            // Programmatic text changes also cannot bypass the service's ownership check.
+            setField("report.sid", "102");
+            action("runReport", true, false);
+            setField("report.sid", "101");
+        });
+        test("GUI student logout clears course rows before staff logs in again", () -> {
+            JTable oldCourses = edt(() -> component("studentCoursesTable", JTable.class));
+            JTable oldReport = edt(() -> component("reportTable", JTable.class));
+            action("logout", false, false);
+            clearedTable(oldCourses);
+            clearedTable(oldReport);
+            login("staff", STAFF_PASSWORD);
+        });
+    }
+
+    private static void clearedTable(JTable table) throws Exception {
+        edt(() -> {
+            require(table.getRowCount() == 0, "Logout must clear " + table.getName());
+            return null;
         });
     }
 
@@ -313,6 +412,29 @@ public class GuiIntegrationTest {
         });
     }
 
+    private static void gradingScheme() throws Exception {
+        test("GUI finalizes a100-percent scheme and requires reopening before assignment edits", () -> {
+            chooseEntity(GradeDatabase.Entity.TEACH);
+            select("pid", "9801", "term", FALL);
+            action("finalizeScheme", false, false);
+            equal("1", value("SELECT count(*) FROM grading_scheme WHERE pid=? AND term=?", PID, FALL), "Finalized scheme persisted");
+            chooseEntity(GradeDatabase.Entity.ASSIGNMENT);
+            select("pid", "9801", "term", FALL, "id", "1");
+            setField("record.duedate", "2028-12-15");
+            action("updateRecord", true, false);
+            equal(null, value("SELECT duedate FROM assignment WHERE pid=? AND term=?", PID, FALL), "Finalized assignment stays unchanged");
+            chooseEntity(GradeDatabase.Entity.TEACH);
+            select("pid", "9801", "term", FALL);
+            action("reopenScheme", false, false);
+            equal("0", value("SELECT count(*) FROM grading_scheme WHERE pid=? AND term=?", PID, FALL), "Reopen clears the finalized state");
+            chooseEntity(GradeDatabase.Entity.ASSIGNMENT);
+            select("pid", "9801", "term", FALL, "id", "1");
+            setField("record.duedate", "2028-12-15");
+            action("updateRecord", false, false);
+            equal("2028-12-15", value("SELECT duedate FROM assignment WHERE pid=? AND term=?", PID, FALL), "Reopened assignment can be edited");
+        });
+    }
+
     private static void reopen(String[] args) throws Exception {
         test("GUI data survives closing and reopening the application", () -> {
             waitIdle(false, errors);
@@ -329,6 +451,7 @@ public class GuiIntegrationTest {
                 throw new AssertionError("Reopened application window was not created");
             });
             waitIdle(false, errors);
+            login("staff", STAFF_PASSWORD);
             search("GUI Student Updated");
             require(rowCount("recordsTable") == 1, "Saved student is visible after reopening");
             equal("9804", cell("recordsTable", 0, "sid"), "Saved student ID");
@@ -451,7 +574,11 @@ public class GuiIntegrationTest {
             component("tabs", JTabbedPane.class).setSelectedIndex(1);
             component("report", JComboBox.class).setSelectedItem(report);
             require(values.length == report.fields.length, "Test provided wrong report field count");
-            for (int i = 0; i < values.length; i++) component("report." + report.fields[i].name, JTextField.class).setText(values[i]);
+            for (int i = 0; i < values.length; i++) {
+                JTextField input = component("report." + report.fields[i].name, JTextField.class);
+                if (input.isEditable()) input.setText(values[i]);
+                else equal(values[i], input.getText(), "Read-only report input comes from the session");
+            }
             return null;
         });
         action("runReport", false, false);
@@ -480,6 +607,9 @@ public class GuiIntegrationTest {
             }
             throw new AssertionError("Row not found: " + Arrays.toString(keys));
         });
+        if (edt(() -> component("entity", JComboBox.class).getSelectedItem() == GradeDatabase.Entity.TEACH)) {
+            waitIdle(false, errors);
+        }
     }
 
     private static void action(String name, boolean expectError, boolean confirmDelete) throws Exception {
@@ -663,11 +793,12 @@ public class GuiIntegrationTest {
         db.setAutoCommit(false);
         try {
             String[] sql = {
-                "DELETE FROM assign WHERE pid=9801", "DELETE FROM assignment WHERE pid=9801",
+                "DELETE FROM grading_scheme WHERE pid=9801", "DELETE FROM assign WHERE pid=9801", "DELETE FROM assignment WHERE pid=9801",
                 "DELETE FROM enroll WHERE pid=9801", "DELETE FROM teach WHERE pid=9801",
                 "DELETE FROM student WHERE sid IN (9804,9899)", "DELETE FROM worksin WHERE did=9802",
                 "DELETE FROM department WHERE did=9802", "DELETE FROM course WHERE cid=9803",
-                "DELETE FROM professor WHERE pid IN (9801,9899)"
+                "DELETE FROM professor WHERE pid IN (9801,9899)",
+                "DELETE FROM app_account WHERE username IN ('staff','student101')"
             };
             for (String statement : sql) try (PreparedStatement prepared = db.prepareStatement(statement)) { prepared.executeUpdate(); }
             db.commit();

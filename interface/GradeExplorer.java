@@ -6,6 +6,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Arrays;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
@@ -14,8 +15,19 @@ import java.util.function.Consumer;
 public class GradeExplorer {
     private final String databaseName, port, user;
     private GradeDatabase db;
+    private GradeDatabase.Session session;
     private JFrame frame;
     private JPanel content;
+    private CardLayout screens;
+    private JTabbedPane tabs;
+    private JPanel recordsPanel, reportsPanel, coursesPanel;
+    private final JTextField loginUsername = named(new JTextField(20), "loginUsername");
+    private final JPasswordField loginPassword = named(new JPasswordField(20), "loginPassword");
+    private final JButton login = named(new JButton("Sign in"), "login");
+    private final JButton logout = named(new JButton("Sign out"), "logout");
+    private final JLabel identity = new JLabel("Sign in");
+    private final JLabel loginHint = new JLabel("Use your staff or student account.");
+    private final JTable studentCourses = table("studentCoursesTable");
     private final JLabel status = named(new JLabel("Connecting..."), "status");
     private final JButton connect = named(new JButton("Reconnect"), "connect");
     private final JComboBox<GradeDatabase.Entity> entity = named(
@@ -32,8 +44,12 @@ public class GradeExplorer {
     private final JButton add = named(new JButton("Add record"), "addRecord");
     private final JButton update = named(new JButton("Save changes"), "updateRecord");
     private final JButton delete = named(new JButton("Delete record"), "deleteRecord");
+    private final JButton finalizeScheme = named(new JButton("Finalize weights"), "finalizeScheme");
+    private final JButton reopenScheme = named(new JButton("Reopen weights"), "reopenScheme");
+    private final JButton studentLogin = named(new JButton("Create student login"), "createStudentLogin");
+    private final JLabel schemeStatus = named(new JLabel(" "), "schemeStatus");
     private final JLabel recordHint = new JLabel(" ");
-    private boolean busy, selectedRecord, changingRows;
+    private boolean busy, selectedRecord, changingRows, schemeFinalized;
 
     public GradeExplorer(String databaseName, String port, String user) {
         this.databaseName = databaseName;
@@ -70,12 +86,21 @@ public class GradeExplorer {
         JLabel title = new JLabel("Grade Database");
         title.setFont(new Font("SansSerif", Font.BOLD, 24));
         title.setBorder(BorderFactory.createEmptyBorder(12, 14, 4, 14));
-        frame.add(title, BorderLayout.NORTH);
-        content = new JPanel(new BorderLayout());
-        JTabbedPane tabs = named(new JTabbedPane(), "tabs");
-        tabs.addTab("Records", recordsTab());
-        tabs.addTab("Reports", reportsTab());
-        content.add(tabs);
+        JPanel header = new JPanel(new BorderLayout(10, 0));
+        header.add(title, BorderLayout.WEST);
+        JPanel account = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 12));
+        account.add(identity); account.add(logout);
+        header.add(account, BorderLayout.EAST);
+        frame.add(header, BorderLayout.NORTH);
+        screens = new CardLayout();
+        content = new JPanel(screens);
+        tabs = named(new JTabbedPane(), "tabs");
+        recordsPanel = recordsTab();
+        reportsPanel = reportsTab();
+        coursesPanel = coursesTab();
+        content.add(loginPanel(), "login");
+        content.add(tabs, "workspace");
+        screens.show(content, "login");
         frame.add(content, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.setBorder(BorderFactory.createEmptyBorder(4, 14, 10, 14));
@@ -83,8 +108,93 @@ public class GradeExplorer {
         footer.add(connect, BorderLayout.EAST);
         frame.add(footer, BorderLayout.SOUTH);
         connect.addActionListener(event -> connect());
+        logout.addActionListener(event -> signOut());
         frame.setVisible(true);
         connect();
+    }
+
+    private JPanel loginPanel() {
+        JPanel panel = basePanel();
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(6, 8, 6, 8); c.anchor = GridBagConstraints.LINE_START;
+        c.gridx = 0; c.gridy = 0; form.add(new JLabel("Username"), c);
+        c.gridx = 1; form.add(loginUsername, c);
+        c.gridx = 0; c.gridy = 1; form.add(new JLabel("Password"), c);
+        c.gridx = 1; form.add(loginPassword, c);
+        c.gridy = 2; form.add(login, c);
+        c.gridx = 0; c.gridy = 3; c.gridwidth = 2; form.add(loginHint, c);
+        panel.add(form, BorderLayout.NORTH);
+        login.addActionListener(event -> signIn());
+        loginPassword.addActionListener(event -> signIn());
+        return panel;
+    }
+
+    private void signIn() {
+        if (busy || db == null) return;
+        String username = loginUsername.getText().trim();
+        char[] password = loginPassword.getPassword();
+        loginPassword.setText("");
+        runTask("Signing in...", () -> {
+            try { return db.login(username, password); }
+            finally { Arrays.fill(password, '\0'); }
+        }, authenticated -> {
+            session = authenticated;
+            tabs.removeAll();
+            GradeDatabase.Report[] available;
+            if (session.staff) {
+                tabs.addTab("Records", recordsPanel);
+                available = GradeDatabase.Report.values();
+            } else {
+                tabs.addTab("My courses", coursesPanel);
+                available = new GradeDatabase.Report[] {GradeDatabase.Report.CURRENT_GRADE,
+                    GradeDatabase.Report.REMAINING_UNITS, GradeDatabase.Report.UNSUBMITTED,
+                    GradeDatabase.Report.AVERAGE};
+            }
+            report.setModel(new DefaultComboBoxModel<>(available));
+            configureReportFields();
+            tabs.addTab("Reports", reportsPanel);
+            identity.setText(session.staff ? "Staff: " + session.username
+                : "Student " + session.sid + ": " + session.username);
+            screens.show(content, "workspace");
+            setBusy(false);
+            if (session.staff) loadRecords(); else loadStudentCourses();
+        });
+    }
+
+    private void signOut() {
+        if (busy || db == null) return;
+        db.logout(); session = null;
+        changingRows = true;
+        try { records.setModel(new DefaultTableModel()); records.clearSelection(); }
+        finally { changingRows = false; }
+        reportResults.setModel(new DefaultTableModel());
+        studentCourses.setModel(new DefaultTableModel());
+        for (JTextField input : reportInputs.values()) input.setText("");
+        clearRecord();
+        tabs.removeAll();
+        loginPassword.setText(""); loginUsername.setText("");
+        identity.setText("Sign in"); loginHint.setText("Use your staff or student account.");
+        screens.show(content, "login");
+        setBusy(false); status.setText("Signed out.");
+    }
+
+    private JPanel coursesTab() {
+        JPanel panel = basePanel();
+        JButton refresh = named(new JButton("Refresh my courses"), "refreshStudentCourses");
+        refresh.addActionListener(event -> loadStudentCourses());
+        panel.add(refresh, BorderLayout.NORTH);
+        panel.add(new JScrollPane(studentCourses), BorderLayout.CENTER);
+        panel.add(new JLabel("Only your enrollments and grades are shown."), BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private void loadStudentCourses() {
+        if (busy || db == null || session == null || session.staff) return;
+        runTask("Loading your courses...", () -> db.studentCourses(), rows -> {
+            setRows(studentCourses, rows);
+            status.setText("Your courses: " + rows.rows.size() + " row(s)");
+        });
     }
 
     private JPanel recordsTab() {
@@ -110,6 +220,8 @@ public class GradeExplorer {
         JPanel actions = new JPanel(new GridLayout(0, 1, 5, 5));
         JButton fresh = named(new JButton("New / clear"), "newRecord");
         actions.add(fresh); actions.add(add); actions.add(update); actions.add(delete);
+        actions.add(studentLogin); actions.add(finalizeScheme); actions.add(reopenScheme);
+        actions.add(schemeStatus);
         editor.add(actions, BorderLayout.SOUTH);
         editor.setPreferredSize(new Dimension(330, 400));
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
@@ -137,6 +249,9 @@ public class GradeExplorer {
         add.addActionListener(event -> saveRecord(false));
         update.addActionListener(event -> saveRecord(true));
         delete.addActionListener(event -> deleteRecord());
+        studentLogin.addActionListener(event -> createStudentLogin());
+        finalizeScheme.addActionListener(event -> changeScheme(true));
+        reopenScheme.addActionListener(event -> changeScheme(false));
         makeFields(recordFields, recordInputs, selectedEntity().fields, "record.");
         clearRecord();
         return panel;
@@ -155,7 +270,7 @@ public class GradeExplorer {
         panel.add(new JScrollPane(reportResults), BorderLayout.CENTER);
         panel.add(new JLabel("Percentages use 0-100. Current grade excludes ungraded work; unknown values are shown explicitly."), BorderLayout.SOUTH);
         report.addActionListener(event -> {
-            makeFields(reportFields, reportInputs, selectedReport().fields, "report.");
+            configureReportFields();
             reportResults.setModel(new DefaultTableModel());
         });
         run.addActionListener(event -> {
@@ -168,8 +283,16 @@ public class GradeExplorer {
                 });
             } catch (IllegalArgumentException error) { showError(error); }
         });
-        makeFields(reportFields, reportInputs, selectedReport().fields, "report.");
+        configureReportFields();
         return panel;
+    }
+
+    private void configureReportFields() {
+        makeFields(reportFields, reportInputs, selectedReport().fields, "report.");
+        if (session != null && !session.staff && reportInputs.containsKey("sid")) {
+            reportInputs.get("sid").setText(session.sid.toString());
+            reportInputs.get("sid").setEditable(false);
+        }
     }
 
     private GradeDatabase.Entity selectedEntity() {
@@ -182,15 +305,21 @@ public class GradeExplorer {
 
     private void connect() {
         if (busy) return;
-        runTask("Connecting to " + databaseName + "...",
-            () -> new GradeDatabase(databaseName, port, user), connected -> {
-                db = connected;
-                loadRecords();
+        runTask("Connecting to " + databaseName + "...", () -> {
+                GradeDatabase connected = new GradeDatabase(databaseName, port, user);
+                try { return new Connected(connected, connected.hasAccounts()); }
+                catch (Exception error) { connected.close(); throw error; }
+            }, connected -> {
+                db = connected.database;
+                loginHint.setText(connected.hasAccounts ? "Use your staff or student account."
+                    : "No accounts yet. Run ./interface/compile.sh --setup in Terminal.");
+                status.setText("Connected. Sign in to continue.");
+                setBusy(false);
             });
     }
 
     private void loadRecords() {
-        if (db == null || busy) return;
+        if (db == null || busy || session == null || !session.staff) return;
         GradeDatabase.Entity chosen = selectedEntity();
         String term = search.getText().trim();
         runTask("Searching...", () -> db.list(chosen, term), rows -> {
@@ -204,6 +333,8 @@ public class GradeExplorer {
 
     private void clearRecord() {
         selectedRecord = false;
+        schemeFinalized = false;
+        schemeStatus.setText(" ");
         changingRows = true;
         try { records.clearSelection(); }
         finally { changingRows = false; }
@@ -212,6 +343,52 @@ public class GradeExplorer {
         }
         recordHint.setText("New record (* required)");
         updateButtons();
+    }
+
+    private Object[] sectionValues() {
+        GradeDatabase.Field[] fields = Arrays.copyOf(GradeDatabase.Entity.TEACH.fields, 4);
+        return values(fields, recordInputs);
+    }
+
+    private void changeScheme(boolean finalize) {
+        if (busy || !selectedRecord) return;
+        try {
+            Object[] key = sectionValues();
+            runTask(finalize ? "Finalizing weights..." : "Reopening weights...",
+                () -> finalize ? db.finalizeScheme(key) : db.reopenScheme(key), message -> {
+                    schemeFinalized = finalize;
+                    schemeStatus.setText(finalize ? "Finalized" : "Draft");
+                    status.setText(message); updateButtons();
+                });
+        } catch (IllegalArgumentException error) { showError(error); }
+    }
+
+    private void createStudentLogin() {
+        if (busy || !selectedRecord) return;
+        JTextField username = new JTextField(18);
+        JPasswordField password = new JPasswordField(18);
+        JPasswordField confirm = new JPasswordField(18);
+        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+        form.add(new JLabel("Username")); form.add(username);
+        form.add(new JLabel("Password")); form.add(password);
+        form.add(new JLabel("Confirm password")); form.add(confirm);
+        if (JOptionPane.showConfirmDialog(frame, form, "Create student login",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            password.setText(""); confirm.setText(""); return;
+        }
+        char[] first = password.getPassword(), second = confirm.getPassword();
+        password.setText(""); confirm.setText("");
+        if (!Arrays.equals(first, second)) {
+            Arrays.fill(first, '\0'); Arrays.fill(second, '\0');
+            showError(new IllegalArgumentException("The passwords do not match.")); return;
+        }
+        Arrays.fill(second, '\0');
+        int sid = Integer.parseInt(recordInputs.get("sid").getText());
+        String name = username.getText();
+        runTask("Creating student login...", () -> {
+            try { db.createStudentAccount(name, first, sid); return "Student login created."; }
+            finally { Arrays.fill(first, '\0'); }
+        }, status::setText);
     }
 
     private void showSelectedRecord() {
@@ -230,6 +407,15 @@ public class GradeExplorer {
         for (GradeDatabase.Field field : fields) if (!field.key) mutable = true;
         recordHint.setText(mutable ? "Editing selected record" : "Delete and add again to change this record.");
         updateButtons();
+        if (selectedEntity() == GradeDatabase.Entity.TEACH && session != null && session.staff) {
+            Object[] key = sectionValues();
+            runTask("Checking section weights...", () -> db.schemeStatus(key), message -> {
+                schemeFinalized = message.startsWith("Finalized");
+                schemeStatus.setText(message);
+                status.setText(message);
+                updateButtons();
+            });
+        }
     }
 
     private void saveRecord(boolean editing) {
@@ -319,12 +505,20 @@ public class GradeExplorer {
     }
 
     private void updateButtons() {
-        boolean ready = db != null && !busy;
+        boolean ready = db != null && !busy && session != null && session.staff;
         boolean mutable = false;
         for (GradeDatabase.Field field : selectedEntity().fields) if (!field.key) mutable = true;
         add.setEnabled(ready && !selectedRecord);
         update.setEnabled(ready && selectedRecord && mutable);
         delete.setEnabled(ready && selectedRecord);
+        boolean section = selectedEntity() == GradeDatabase.Entity.TEACH;
+        finalizeScheme.setVisible(section); reopenScheme.setVisible(section); schemeStatus.setVisible(section);
+        finalizeScheme.setEnabled(ready && selectedRecord && !schemeFinalized);
+        reopenScheme.setEnabled(ready && selectedRecord && schemeFinalized);
+        studentLogin.setVisible(selectedEntity() == GradeDatabase.Entity.STUDENT);
+        studentLogin.setEnabled(ready && selectedRecord && selectedEntity() == GradeDatabase.Entity.STUDENT);
+        logout.setVisible(session != null); logout.setEnabled(!busy && session != null);
+        login.setEnabled(!busy && db != null && session == null);
     }
 
     private void showError(Throwable error) {
@@ -418,5 +612,13 @@ public class GradeExplorer {
         final String message;
         final GradeDatabase.Rows rows;
         Saved(String message, GradeDatabase.Rows rows) { this.message = message; this.rows = rows; }
+    }
+
+    private static class Connected {
+        final GradeDatabase database;
+        final boolean hasAccounts;
+        Connected(GradeDatabase database, boolean hasAccounts) {
+            this.database = database; this.hasAccounts = hasAccounts;
+        }
     }
 }

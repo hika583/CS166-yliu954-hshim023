@@ -62,6 +62,7 @@ def main():
         # The optional indexes must be safe to apply more than once.
         for _ in range(2):
             run(['psql', '-X', '-v', 'ON_ERROR_STOP=1', '-f', 'sql/create_indexes.sql'])
+        run(['psql', '-X', '-v', 'ON_ERROR_STOP=1', '-f', 'sql/phase2_features.sql'], 'features-reload.txt')
         print('PASS: fresh schema, sample data, 42 database checks, and idempotent indexes')
         java_tests = run(['sh', 'interface/compile.sh', '--test'], 'java-tests.txt')
         print(java_tests.stdout)
@@ -82,6 +83,8 @@ def main():
         if connection.returncode == 0:
             raise RuntimeError('A failed database connection returned exit status zero.')
         print('PASS: compiled menu, invalid choice, EOF, and connection failure')
+        access_tests = run(['sh', 'interface/compile.sh', '--access-test'], 'access-tests.txt')
+        print(access_tests.stdout)
         if args.gui:
             gui_tests = run(['sh', 'interface/compile.sh', '--gui-test'], 'gui-tests.txt', timeout=240)
             print(gui_tests.stdout)

@@ -14,7 +14,8 @@ before changing records.
 - Schema and sample data loaded successfully.
 - All 42 existing database checks passed.
 - All 59 Java integration checks passed.
-- All 44 Swing GUI integration checks passed.
+- All 49 Swing GUI integration checks passed.
+- All 26 access/finalization checks passed, including concurrent database edits.
 - The index script succeeded when applied twice.
 - The compiled main menu handled an invalid choice and closed input.
 - A missing database produced a readable error and a nonzero exit status.
@@ -57,12 +58,30 @@ and verify that a failed table switch cannot show the previous table's rows.
 [Records capture](screenshots/phase2-records.png) and
 [report capture](screenshots/phase2-reports.png) are rendered from the client
 area of the running application. They do not capture other desktop content.
+The [student capture](screenshots/phase2-student.png) shows the restricted view.
+
+The access checks cover wrong passwords, salted hashes, staff-only mutations,
+student ID spoofing, enrollment-limited averages, and hidden peer identities.
+They reject empty/under/over-100 schemes, finalize exactly 100, verify direct
+SQL cannot edit a finalized assignment, and reopen the scheme. Two tests use
+independent connections and real row locks to check both orders of a concurrent
+weight edit and finalization. A real terminal account-setup check confirmed that
+passwords are not echoed and non-terminal password input is rejected.
 
 [Java test output](phase2-java-test-results.txt) and
 [database check output](phase2-database-test-results.txt) contain the actual
-successful run. [GUI test output](phase2-gui-test-results.txt) records all 44 GUI
-checks. Full load, console, EOF, and connection-error logs are generated
+successful run. [GUI test output](phase2-gui-test-results.txt) records all 49 GUI
+checks; [access test output](phase2-access-test-results.txt) records the 26 access
+and finalization checks. Full load, console, EOF, and connection-error logs are generated
 under `tmp/phase2-tests/` when the command is run.
 
 The GUI ran on macOS with a standalone Temurin JDK 17. The course-server helpers
 were not executed locally. Hosted-server and Java 8 runtime tests are not claimed.
+
+## School server and demo
+
+Both school SSH aliases responded but rejected the available authentication;
+no remote files or databases were changed. [Server-check notes](phase2-server-check.txt)
+record that blocker. The school run is still pending interactive sign-in.
+The [demo guide](phase2-demo.md) is prepared; the two-person presentation has not
+been rehearsed or delivered by these automated tests.

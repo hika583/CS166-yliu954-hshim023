@@ -22,11 +22,11 @@ Department creation and deletion use transactions. Adding an assignment or enrol
 
 ### Team contributions
 
-Yilin Liu created the ER diagram and the initial terminal CRUD, search, and six reports in [PR #2](https://github.com/hika583/CS166-yliu954-hshim023/pull/2). Hikaru Shimada handled the Phase 1 database files and the Phase 2 input-safety fixes, error handling, integration testing, indexing analysis, GUI adaptation, and documentation in [PR #3](https://github.com/hika583/CS166-yliu954-hshim023/pull/3).
+Yilin Liu created the ER diagram and the initial terminal CRUD, search, and six reports in [PR #2](https://github.com/hika583/CS166-yliu954-hshim023/pull/2). Hikaru Shimada handled the Phase 1 database files and the Phase 2 input-safety fixes, error handling, integration testing, indexing analysis, GUI adaptation, access/finalization rules, and documentation in [PR #3](https://github.com/hika583/CS166-yliu954-hshim023/pull/3).
 
 ## 2. Relational design
 
-The nine Phase 1 relations are unchanged. K means (pid, cid, sectionnumber, term). Assignment IDs are local to a section and term. PK means primary key; FK means foreign key.
+The nine Phase 1 relations are unchanged. Phase 2 adds the two support tables in Section 6 for accounts and grading-scheme state. K means (pid, cid, sectionnumber, term). Assignment IDs are local to a section and term. PK means primary key; FK means foreign key.
 
 | Relation and attributes | Primary key / dependency | Foreign keys |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ The primary key in each row determines its non-key attributes. Department also h
 
 Figure 1. Teammate's original Phase 1 ER diagram. The original PDF is included in the repository.
 
-The SQL names the student key sid, places term in the section key, and includes assignment id in each result. These are the same clarifications used in Phase 1. No new entity types or relationship tables were added for Phase 2.
+The SQL names the student key sid, places term in the section key, and includes assignment id in each result. These are the same clarifications used in Phase 1. The domain diagram is unchanged. Phase 2 adds account and grading-state metadata, documented in Section 6.
 
 ### Business rules and assumptions
 
@@ -68,7 +68,7 @@ The SQL names the student key sid, places term in the section key, and includes 
 
 - Current grade uses only graded assignment weight: 100 * earned_percentage / graded_weight. With no graded weight, the current grade is unknown.
 
-- A final grade is available only when total weight and graded weight are both 100. The application does not yet provide a finalization action or reject an incomplete weight total.
+- A final grade is available only when total weight and graded weight are both 100. Staff can finalize a scheme with assignments totaling exactly 100; assignment changes then require reopening it. Scores can still be entered.
 
 - Remaining units count each distinct completed course once when its final grade is at least 60. This is graduation credit, separate from the standalone Phase 1 GPA example.
 
@@ -95,7 +95,7 @@ The extra what-if, target-grade, GPA, distribution, professor-term, and late-sub
 
 ## 5. GUI
 
-The Records tab has searchable, sortable tables and record forms. Keys stay fixed while editing. Reports runs the six project queries. Requests run in a background worker.
+After sign-in, staff use Records to edit the nine domain tables and Reports to run all six queries. Students use My courses and four restricted reports. Requests run in a background worker.
 
 ![Records GUI](screenshots/phase2-records.png)
 
@@ -105,15 +105,34 @@ Figure 2. Records tab from the running application.
 
 Figure 3. Current-grade report for student 101 in Fall CS166: 86%.
 
-## 6. Testing
+## 6. Access and finalization
+
+Accounts use a random salt and PBKDF2-HMAC-SHA256 with 120,000 iterations. Staff can manage records; a student account is linked to one student ID. Student reports enforce that ID in the JDBC service and allow only enrolled-class averages, not named peer rankings.
+
+| Support relation | Keys and dependencies | Constraints |
+| --- | --- | --- |
+| app_account(username, salt, password_hash, iterations, role, sid) | PK username determines all other fields | sid FK to student and unique for students; role determines whether sid is required |
+| grading_scheme(K, finalized_at) | PK K determines finalized_at | K FK to teach; presence means finalized |
+
+These additions store access and workflow state without duplicating grades. They satisfy 3NF under the listed keys; student-account links cannot refer to missing students.
+
+![Student GUI](screenshots/phase2-student.png)
+
+Figure 4. Student 101 sees their own current grade; the Records tab and other-student reports are unavailable.
+
+Finalization requires at least one assignment and a total weight of exactly 100. Triggers lock the section and reject assignment changes while finalized, including direct SQL. Staff must reopen the scheme to edit assignments. Concurrent edits and finalization are tested.
+
+Database owner credentials and the legacy terminal are trusted staff tools. Privacy is enforced by the application, not PostgreSQL row-level security.
+
+## 7. Testing
 
 Tested locally on November 30, 2026 using PostgreSQL 17.11, JDK 17, and JDBC 42.7.15. Compilation targets Java 8 bytecode; a Java 8 runtime was not tested.
 
-python3 scripts/test_phase2.py --gui creates an isolated temporary PostgreSQL server, loads the data, runs the checks, and removes the server. All 42 database checks, 59 terminal integration checks, and 44 GUI integration checks passed. The index script also succeeded when applied twice.
+python3 scripts/test_phase2.py --gui creates an isolated temporary PostgreSQL server, loads the data, runs the checks, and removes the server. All 42 database checks, 59 terminal checks, 49 GUI checks, and 26 access/finalization checks passed. The index script also succeeded when applied twice.
 
 ![test image](phase2-evidence/test-output.png)
 
-Figure 4. Excerpts from the saved successful test output. Full logs are linked below.
+Figure 5. Excerpts from the saved successful test output. Full logs are linked below.
 
 - Successful operations: all insert/update choices, nine delete paths, every search submenu, and all six reports. Tests check persisted records or captured report results.
 
@@ -121,11 +140,11 @@ Figure 4. Excerpts from the saved successful test output. Full logs are linked b
 
 - Failed transactions: a temporary trigger rejects child result creation during assignment and enrollment insertion. Both parent and child rows roll back. Tests remove fixtures and recheck all nine seed-table counts.
 
-The GUI tests use actual forms, buttons, and dialogs, with independent JDBC assertions. They verify saved data after reopening, responsiveness during a blocked search, and empty results after a failed table switch. The terminal entrypoint handles invalid choices, EOF, and a missing database. Course-server helpers were not tested locally.
+The GUI tests use real controls/dialogs with independent JDBC assertions. They check reopening saved data, blocked-search responsiveness, and stale-row clearing. Access tests also check login, ID spoofing, frozen weights, and concurrent finalization/edit behavior. The terminal entrypoint handles invalid choices, EOF, and a missing database. Course-server helpers were not tested locally.
 
-Evidence: [GUI test output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-gui-test-results.txt); [Java test output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-java-test-results.txt); [database check output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-database-test-results.txt).
+Evidence: [terminal checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-java-test-results.txt); [database checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-database-test-results.txt); [GUI checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-gui-test-results.txt); [access checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-access-test-results.txt).
 
-## 7. Indexing
+## 8. Indexing
 
 The benchmark uses the exact SQL shapes of reports 5 and 6 with 1,000 fictional students, 10 sections, 200 assignments, 10,000 enrollments, and 198,099 result rows. Fixed SQL formulas generate this separate dataset; no external student data is used.
 
@@ -145,7 +164,7 @@ assign_student_result_idx:
 
 ![plan image](phase2-evidence/index-plans.png)
 
-Figure 5. Excerpts from the first measured EXPLAIN plans. These individual timings differ from the medians above.
+Figure 6. Excerpts from the first measured EXPLAIN plans. These individual timings differ from the medians above.
 
 The ranking index covers the assignment lookup; it still sorts after joining student names. The student-result index replaces repeated assignment-first lookups with one student range scan. Ranking returns the same 990 rows, and missing work returns the same 26 rows.
 
@@ -153,20 +172,21 @@ Each new index uses about 11 MB on this fixture. Inserts and updates now maintai
 
 Evidence: [full EXPLAIN output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-indexing-results.txt); [benchmark setup output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-benchmark-load.txt).
 
-## 8. Setup and remaining work
+## 9. Setup and handoff
 
-Use JDK 8 or newer and PostgreSQL server/client tools. Local tests used JDK 17. The JDBC JAR is included in interface/lib. If Java is not on PATH, set JAVA_HOME to the JDK folder.
+Use JDK 8+ and PostgreSQL server/client tools. The JDBC driver is included. Set JAVA_HOME when needed; local tests used JDK 17.
 
-From the repository root, with PostgreSQL running, use a new empty database:
+From the repository root, with PostgreSQL running, use a new empty database. --setup creates the first staff login with a password you choose; later runs create linked student logins.
 
 ```sh
 createdb "${USER}_project_DB"
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/load.sql
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/create_indexes.sql
+PGPORT=5432 ./interface/compile.sh --setup
 PGPORT=5432 ./interface/compile.sh --gui
 ```
 
-PGHOST defaults to localhost; PGPORT defaults to lab port 31280. DB_USER defaults to USER, DB_NAME to ${DB_USER}_project_DB, and PGPASSWORD supplies a password if required. Use PGPORT=5432 for the usual local port. Do not load the schema twice into the same database.
+PGHOST defaults to localhost, PGPORT to 31280, DB_USER to USER, and DB_NAME to ${DB_USER}_project_DB. Use port 5432 locally. PGPASSWORD supplies the database password if required.
 
 Run the isolated checks from a desktop session (omit --gui for terminal/database checks only):
 
@@ -182,11 +202,11 @@ psql -X -v ON_ERROR_STOP=1 -d cs166_benchmark -f sql/benchmark_data.sql
 psql -X -v ON_ERROR_STOP=1 -d cs166_benchmark -f sql/benchmark_indexes.sql
 ```
 
-The README has the course-server helper commands and JAVA_HOME example. The lab helper route has not been verified on the school server.
+School SSH responded but rejected the available authentication. Server execution remains unverified. The README and demo guide contain the school setup and 15-minute presentation steps.
 
-### Remaining work
+### Handoff
 
-The GUI and its workflow tests are complete locally. Login/role permissions, student-only privacy, and a grading-scheme finalization action are not implemented. The school-server run and final demo still need to be completed. Both team members should demonstrate CRUD, reports, an integrity error, and the indexing comparison.
+Local implementation and automated testing are complete. School-server verification needs the operator's SSH sign-in. Both members still need to rehearse and present the demo.
 
 ### Project files and references
 

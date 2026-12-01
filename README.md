@@ -23,6 +23,7 @@ From the project folder, with PostgreSQL running:
 createdb "${USER}_project_DB"
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/load.sql
 psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/create_indexes.sql
+PGPORT=5432 ./interface/compile.sh --setup
 PGPORT=5432 ./interface/compile.sh --gui
 ```
 
@@ -34,12 +35,24 @@ for the lab), `DB_NAME` (default `${USER}_project_DB`), `DB_USER` (default
 `${USER}`), and `PGPASSWORD` if required. `JDBC_JAR` can select another driver.
 Do not put passwords in source files.
 
+`--setup` first creates the staff application login using the database owner's
+connection. Enter a username and a password of at least eight characters in
+the terminal; passwords are not echoed or stored as plaintext. There are no
+default passwords. Run it again while signed in as staff to create a student
+login linked to an existing student ID, such as 101.
+
+If you already loaded the earlier Phase 2 database, apply the additions once
+with `psql -X -v ON_ERROR_STOP=1 -d "${USER}_project_DB" -f sql/phase2_features.sql`.
+This preserves the existing records. New databases get it through `load.sql`.
+
 For an unpacked JDK, set `JAVA_HOME` directly to its folder containing `bin/java`
 and `bin/javac` (on macOS, the archive's `Contents/Home`). The GUI needs a desktop
 session. Use `./interface/compile.sh` without arguments for the terminal menu.
 
 ## Using the GUI
 
+- Sign in with the staff or student application account. Staff have the Records
+  and Reports tabs. Students have My courses and their allowed reports only.
 - **Records:** choose a table and search, or leave search blank to list all rows.
   Use **New / clear**, fill the fields, then **Add record**.
 - Select a row to edit its non-key fields and **Save changes**. The selected
@@ -54,6 +67,26 @@ session. Use `./interface/compile.sh` without arguments for the terminal menu.
 Queries run in a background worker. Controls are disabled while a request is
 running, and errors keep the entered form values so they can be corrected.
 
+Staff can select a student and choose **Create student login**. A student login
+can see its own enrollments, current/final grades, remaining units, missing
+submissions, and aggregate assignment averages for enrolled sections. It cannot
+browse/edit records, choose another student's ID, or view named class rankings.
+Signing out clears the previous results and forms.
+
+The application enforces these permissions in the JDBC service as well as the
+GUI. Keep the PostgreSQL owner credentials with staff: direct SQL and the legacy
+terminal menu are trusted staff tools, not student entry points. This is
+application access control, not PostgreSQL row-level security.
+
+## Finalizing assignment weights
+
+In Records, select **Sections**, choose the section, then **Finalize weights**.
+The section needs at least one assignment and weights totaling exactly 100.
+Once finalized, assignment changes are blocked until staff choose **Reopen
+weights**. Database triggers enforce the same rule for direct SQL and serialize
+concurrent edits/finalization. Grades can still be entered. The existing grade
+view calculates a final grade only when total and graded weights are both 100.
+
 ## Run on the CS166 server
 
 In the course Bash shell:
@@ -63,6 +96,7 @@ cd output/CS166_Phase1
 source startPostgreSQL.sh
 source createPostgreDB.sh
 cd ../../interface
+./compile.sh --setup
 ./compile.sh
 ```
 
@@ -96,6 +130,8 @@ executing input as SQL. Assignment/enrollment result creation is transactional.
 
 ## Tests
 
+Testing and packaging scripts use Python 3.7 or newer; no Python packages are required.
+
 ```sh
 python3 scripts/test_phase2.py
 # Include the Swing workflow checks from a desktop session:
@@ -124,7 +160,19 @@ It includes the teammate's original ER diagram. The
 [editable Google Doc](https://docs.google.com/document/d/13GHk1SgnthkwQErpTEYQq0RMwA1KPODFfrL5UCJ0jic/edit)
 and [PDF copy](output/pdf/CS166_Phase2_Report.pdf) have the formatted version.
 
+The [15-minute demo guide](docs/phase2-demo.md) includes both presenters, exact
+sample inputs/results, student access, finalization, and cleanup. School-server
+validation requires a working school SSH login; see the testing notes for its
+current status.
+
+## Submission ZIP
+
+After committing the final files, run `python3 scripts/prepare_phase2_submission.py`.
+It creates `output/CS166_Phase2_Final.zip` with source, SQL/data, driver, report,
+the teammate's original diagram, testing evidence, and demo instructions.
+
 ## Phase 1
 
-The original report, SQL, data, and teammate diagram remain under `output/` and
-`docs/`. The Phase 2 run commands above use the canonical `sql/` files.
+The Phase 1 schema/data are preserved in `sql/`, and the teammate's diagram is
+`output/CS166_Phase1/ER_Diagram.pdf`. The combined report documents that design
+and the Phase 2 account/finalization support tables.

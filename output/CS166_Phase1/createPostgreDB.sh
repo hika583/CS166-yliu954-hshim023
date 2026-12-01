@@ -14,6 +14,7 @@ fi
 cs166_createdb "$DB_NAME"
 cs166_psql "$DB_NAME" -v ON_ERROR_STOP=1 -f "$PROJECT_DIR/sql/create_tables.sql"
 cs166_psql "$DB_NAME" -v ON_ERROR_STOP=1 -f "$DATA_SQL_FILE"
+cs166_psql "$DB_NAME" -v ON_ERROR_STOP=1 -f "$PROJECT_DIR/sql/phase2_features.sql"
 cs166_psql "$DB_NAME" -v ON_ERROR_STOP=1 -f "$PROJECT_DIR/sql/create_indexes.sql"
 echo "Database ready: $DB_NAME"
 )

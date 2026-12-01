@@ -25,9 +25,21 @@ fi
 
 cd "$SCRIPT_DIR"
 mkdir -p "$BUILD_DIR"
+if [ "${1:-}" = "--setup" ] || [ "${1:-}" = "--access-test" ]; then
+    if [ "$#" -ne 1 ]; then
+        echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2
+        exit 1
+    fi
+    if [ "$1" = "--setup" ]; then
+        "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" GradeDatabase.java AccountSetup.java
+        exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" AccountSetup "$DB_NAME" "$DB_PORT" "$DB_USER"
+    fi
+    "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" GradeDatabase.java AccessIntegrationTest.java
+    exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" AccessIntegrationTest "$DB_NAME" "$DB_PORT" "$DB_USER"
+fi
 if [ "${1:-}" = "--gui" ] || [ "${1:-}" = "--gui-test" ]; then
     if [ "$#" -ne 1 ]; then
-        echo "Usage: ./compile.sh [--gui|--test|--gui-test]" >&2
+        echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2
         exit 1
     fi
     if [ "$1" = "--gui-test" ]; then
@@ -42,7 +54,7 @@ if [ "${1:-}" = "--test" ]; then
     exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" IntegrationTest "$DB_NAME" "$DB_PORT" "$DB_USER"
 fi
 if [ "$#" -ne 0 ]; then
-    echo "Usage: ./compile.sh [--gui|--test|--gui-test]" >&2
+    echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2
     exit 1
 fi
 "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" EmbeddedSQL.java

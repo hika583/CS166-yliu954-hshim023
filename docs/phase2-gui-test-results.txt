@@ -1,3 +1,4 @@
+PASS: GUI login rejects a wrong password then opens the staff view
 PASS: browse professor
 PASS: browse course
 PASS: browse department
@@ -18,6 +19,10 @@ PASS: GUI all-department-courses report has the expected students
 PASS: GUI assignment ranking orders grades highest first
 PASS: GUI unsubmitted report includes missing result rows
 PASS: GUI rejects malformed report input
+PASS: GUI logout clears displayed records and report results
+GUI capture saved: docs/screenshots/phase2-student.png
+PASS: GUI student mode shows own courses and only the allowed reports
+PASS: GUI student logout clears course rows before staff logs in again
 PASS: GUI adds an apostrophe in a professor name
 PASS: GUI adds and updates a course
 PASS: GUI department also creates its manager membership
@@ -28,6 +33,7 @@ PASS: GUI assignments accept an unknown due date
 PASS: GUI enrollment creates unknown result placeholders
 PASS: GUI adds a result with blank optional fields
 PASS: GUI sorted selection updates the full composite key
+PASS: GUI finalizes a100-percent scheme and requires reopening before assignment edits
 PASS: GUI data survives closing and reopening the application
 PASS: GUI duplicate key shows an error and keeps the form
 PASS: GUI rejects a missing foreign key
@@ -44,4 +50,4 @@ PASS: GUI deletes a department and its manager membership
 PASS: GUI deletes the fixture course
 PASS: GUI deletes the fixture professor
 PASS: GUI clears old rows when switching tables after a connection failure
-GUI integration checks passed: 44
+GUI integration checks passed: 49
