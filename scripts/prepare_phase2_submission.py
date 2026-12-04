@@ -21,7 +21,7 @@ def main():
              ROOT / 'output/CS166_Phase1/ER_Diagram.pdf',
              ROOT / 'interface/compile.sh', ROOT / 'scripts/test_phase2.py',
              ROOT / 'scripts/prepare_phase2_submission.py'}
-    for pattern in ['interface/*.java', 'interface/lib/*', 'sql/*.sql',
+    for pattern in ['interface/*.java', 'interface/lib/*', 'tests/java/*.java', 'sql/*.sql',
                     'docs/phase2-*.md', 'docs/phase2-*.txt',
                     'docs/phase2-evidence/*.png', 'docs/screenshots/phase2-*.png',
                     'output/CS166_Phase1/*.sh']:

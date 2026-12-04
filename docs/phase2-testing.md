@@ -1,6 +1,6 @@
 # Phase 2 testing
 
-Tested locally on November 30, 2026 with PostgreSQL 17.11, JDK 17, and the
+Tested locally on December 4, 2026 with PostgreSQL 17.11, JDK 17, and the
 bundled JDBC 42.7.15 driver. Java is compiled for Java 8 compatibility.
 
 Run `python3 scripts/test_phase2.py --gui` from a desktop session in the project
@@ -42,6 +42,11 @@ missing submissions for student 106. Assignment IDs are scoped to their section
 and term instead of being averaged across unrelated offerings.
 
 ## Evidence
+
+Java regression sources are under `tests/java`, separate from the four runtime
+Java files in `interface`. Both interfaces share the database class. Terminal
+entrypoint checks use a real pseudo-terminal to test staff login, hidden password
+input, menu validation, and EOF.
 
 The GUI checks use the real visible application: they select tables/reports,
 fill the forms, click buttons, and handle the actual dialogs on Swing's event

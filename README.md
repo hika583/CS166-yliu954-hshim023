@@ -48,6 +48,18 @@ This preserves the existing records. New databases get it through `load.sql`.
 For an unpacked JDK, set `JAVA_HOME` directly to its folder containing `bin/java`
 and `bin/javac` (on macOS, the archive's `Contents/Home`). The GUI needs a desktop
 session. Use `./interface/compile.sh` without arguments for the terminal menu.
+The terminal menu also requires a staff application login in an interactive
+terminal, where password input is hidden.
+
+## Code layout
+
+- `interface/GradeExplorer.java`: Swing screens and form handling.
+- `interface/GradeDatabase.java`: shared CRUD, reports, validation, access rules,
+  and transactions.
+- `interface/EmbeddedSQL.java`: terminal prompts and printed results using the
+  same database class; relationship searches use fixed SQL with bound values.
+- `interface/AccountSetup.java`: initial staff and student account setup.
+- `tests/java/`: automated checks, separate from the application code.
 
 ## Using the GUI
 
@@ -74,8 +86,8 @@ browse/edit records, choose another student's ID, or view named class rankings.
 Signing out clears the previous results and forms.
 
 The application enforces these permissions in the JDBC service as well as the
-GUI. Keep the PostgreSQL owner credentials with staff: direct SQL and the legacy
-terminal menu are trusted staff tools, not student entry points. This is
+GUI. Both interfaces require staff authentication for record editing. Keep the
+PostgreSQL owner credentials with staff; direct SQL is a trusted staff tool. This is
 application access control, not PostgreSQL row-level security.
 
 ## Finalizing assignment weights
