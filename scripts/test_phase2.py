@@ -2,10 +2,15 @@
 """Run Phase 2 checks in a new temporary PostgreSQL database."""
 import os
 import argparse
+import pty
+import select
+import signal
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +51,82 @@ def main():
             raise RuntimeError(f'Failed: {command[0]} (exit {result.returncode})')
         return result
 
+    def console(command, steps, log):
+        # A real terminal lets Console.readPassword disable echo.
+        pid, descriptor = pty.fork()
+        if pid == 0:
+            os.chdir(ROOT)
+            os.execvpe(command[0], command, env)
+        output = bytearray()
+        cursor = 0
+        deadline = time.monotonic() + 30
+        status = None
+
+        def reap(timeout):
+            end = time.monotonic() + timeout
+            while time.monotonic() < end:
+                ended, child_status = os.waitpid(pid, os.WNOHANG)
+                if ended:
+                    return child_status
+                time.sleep(0.05)
+            raise TimeoutError('Terminal process did not exit in time.')
+
+        def receive():
+            if time.monotonic() > deadline:
+                raise RuntimeError('Timed out waiting for the terminal menu.')
+            if select.select([descriptor], [], [], 0.1)[0]:
+                try:
+                    chunk = os.read(descriptor, 65536)
+                except OSError:
+                    return False
+                output.extend(chunk)
+                return bool(chunk)
+            return True
+
+        try:
+            for prompt, response in steps:
+                marker = prompt.encode()
+                while output.find(marker, cursor) < 0:
+                    if not receive():
+                        raise RuntimeError('Terminal closed before prompt: ' + prompt)
+                cursor = output.find(marker, cursor) + len(marker)
+                os.write(descriptor, response.encode())
+            while receive():
+                ended, child_status = os.waitpid(pid, os.WNOHANG)
+                if ended:
+                    status = child_status
+                    break
+            if status is None:
+                status = reap(max(0.1, deadline - time.monotonic()))
+            if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
+                raise RuntimeError('Terminal program failed: ' + output.decode(errors='replace'))
+            text = output.decode(errors='replace')
+            if 'Terminal-Test-2026' in text:
+                raise RuntimeError('The terminal echoed a test password.')
+            return text
+        finally:
+            failure_pending = sys.exc_info()[0] is not None
+            (LOGS/log).write_bytes(output)
+            os.close(descriptor)
+            if status is None:
+                try:
+                    try:
+                        os.kill(pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        reap(2)
+                    except TimeoutError:
+                        try:
+                            os.kill(pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        reap(2)
+                except (OSError, TimeoutError) as cleanup_error:
+                    if not failure_pending:
+                        raise
+                    print('Terminal cleanup also failed: ' + type(cleanup_error).__name__, file=sys.stderr)
+
     started = False
     try:
         run(['initdb', '-D', str(folder/'data'), '--username=cs166_test',
@@ -67,11 +148,18 @@ def main():
         java_tests = run(['sh', 'interface/compile.sh', '--test'], 'java-tests.txt')
         print(java_tests.stdout)
         # Exercise the actual entrypoint too, including validation and EOF exit.
-        console = run(['sh', 'interface/compile.sh'], 'console.txt',
-                      input='not-a-number\n10\n', timeout=15)
-        if 'MAIN MENU' not in console.stdout:
+        console(['sh', 'interface/compile.sh', '--setup'], [
+            ('New staff username:', 'terminal_test\n'),
+            ('Password:', 'Terminal-Test-2026\n'),
+            ('Confirm password:', 'Terminal-Test-2026\n')], 'setup.txt')
+        login = [('Staff username:', 'terminal_test\n'), ('Password:', 'Terminal-Test-2026\n')]
+        menu = console(['sh', 'interface/compile.sh'], login + [
+            ('MAIN MENU', 'not-a-number\n10\n')], 'console.txt')
+        if 'MAIN MENU' not in menu:
             raise RuntimeError('The compiled console did not reach its main menu.')
-        run(['sh', 'interface/compile.sh'], 'eof.txt', input='', timeout=15)
+        console(['sh', 'interface/compile.sh'], login + [('MAIN MENU', '\x04')], 'eof.txt')
+        run(['psql', '-X', '-v', 'ON_ERROR_STOP=1', '-c',
+             "DELETE FROM app_account WHERE username = 'terminal_test'"])
         # A missing database tests JDBC connection errors without relying on a
         # particular port being closed. This must return failure, not success.
         missing_env = env.copy()

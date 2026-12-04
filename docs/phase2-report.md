@@ -4,7 +4,7 @@
 
 Grade Database
 Yilin Liu and Hikaru Shimada
-November 30, 2026
+December 4, 2026
 
 ## 1. Overview
 
@@ -14,7 +14,7 @@ The Java application now includes a Swing GUI adapted from the instructor-provid
 
 ### Implementation
 
-GradeExplorer.java builds the Swing forms, tables, and dialogs. GradeDatabase.java handles typed validation and prepared JDBC statements for the GUI. EmbeddedSQL.java keeps the terminal menu. PostgreSQL stores the records, and enrollment_grades calculates current/final grades. compile.sh builds and launches either interface without Maven.
+GradeExplorer.java builds the Swing screens. GradeDatabase.java holds the shared CRUD, six reports, validation, access rules, and transactions. EmbeddedSQL.java is a terminal adapter using the same backend, with fixed relationship-search queries. AccountSetup.java creates logins. Tests are separate under tests/java. Both interfaces build without Maven.
 
 All user values are bound through PreparedStatement. IDs, numbers, dates, and required fields are checked before execution. Duplicate keys, missing parents, blocked deletes, and connection failures return readable errors. A blank optional grade/date becomes NULL; zero stays a recorded grade.
 
@@ -122,11 +122,11 @@ Figure 4. Student 101 sees their own current grade; the Records tab and other-st
 
 Finalization requires at least one assignment and a total weight of exactly 100. Triggers lock the section and reject assignment changes while finalized, including direct SQL. Staff must reopen the scheme to edit assignments. Concurrent edits and finalization are tested.
 
-Database owner credentials and the legacy terminal are trusted staff tools. Privacy is enforced by the application, not PostgreSQL row-level security.
+Both interfaces enforce staff application roles. Keep database owner credentials with staff for direct SQL. Privacy is enforced by the application, not PostgreSQL row-level security.
 
 ## 7. Testing
 
-Tested locally on November 30, 2026 using PostgreSQL 17.11, JDK 17, and JDBC 42.7.15. Compilation targets Java 8 bytecode; a Java 8 runtime was not tested.
+Tested locally on December 4, 2026 using PostgreSQL 17.11, JDK 17, and JDBC 42.7.15. Compilation targets Java 8 bytecode; a Java 8 runtime was not tested.
 
 python3 scripts/test_phase2.py --gui creates an isolated temporary PostgreSQL server, loads the data, runs the checks, and removes the server. All 42 database checks, 59 terminal checks, 49 GUI checks, and 26 access/finalization checks passed. The index script also succeeded when applied twice.
 
@@ -142,9 +142,11 @@ Figure 5. Excerpts from the saved successful test output. Full logs are linked b
 
 The GUI tests use real controls/dialogs with independent JDBC assertions. They check reopening saved data, blocked-search responsiveness, and stale-row clearing. Access tests also check login, ID spoofing, frozen weights, and concurrent finalization/edit behavior. The terminal entrypoint handles invalid choices, EOF, and a missing database. Course-server helpers were not tested locally.
 
-Evidence: [terminal checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-java-test-results.txt); [database checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-database-test-results.txt); [GUI checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-gui-test-results.txt); [access checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-access-test-results.txt).
+Evidence: [terminal checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/docs/phase2-java-test-results.txt); [database checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/docs/phase2-database-test-results.txt); [GUI checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/docs/phase2-gui-test-results.txt); [access checks](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/docs/phase2-access-test-results.txt).
 
 ## 8. Indexing
+
+The saved index measurements were taken on November 30, 2026.
 
 The benchmark uses the exact SQL shapes of reports 5 and 6 with 1,000 fictional students, 10 sections, 200 assignments, 10,000 enrollments, and 198,099 result rows. Fixed SQL formulas generate this separate dataset; no external student data is used.
 
@@ -170,7 +172,7 @@ The ranking index covers the assignment lookup; it still sorts after joining stu
 
 Each new index uses about 11 MB on this fixture. Inserts and updates now maintain those indexes. VACUUM enables the measured index-only scans; recent writes and a small dataset can reduce the benefit. These are warm-cache results from one machine.
 
-Evidence: [full EXPLAIN output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-indexing-results.txt); [benchmark setup output](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/docs/phase2-benchmark-load.txt).
+Evidence: [full EXPLAIN output](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/docs/phase2-indexing-results.txt); [benchmark setup output](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/docs/phase2-benchmark-load.txt).
 
 ## 9. Setup and handoff
 
@@ -212,4 +214,4 @@ Local implementation and automated testing are complete. School-server verificat
 
 GUI starter: instructor-provided IMDbExplorer.java.
 
-[Repository and setup README](https://github.com/hika583/CS166-yliu954-hshim023/tree/codex/phase2-safety-testing); [original ER diagram](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/output/CS166_Phase1/ER_Diagram.pdf); [Phase 1 schema](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/sql/create_tables.sql); [JDBC driver source and license](https://github.com/hika583/CS166-yliu954-hshim023/blob/codex/phase2-safety-testing/interface/lib/README.md); [PostgreSQL EXPLAIN documentation](https://www.postgresql.org/docs/17/using-explain.html).
+[Repository and setup README](https://github.com/hika583/CS166-yliu954-hshim023/tree/main); [original ER diagram](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/output/CS166_Phase1/ER_Diagram.pdf); [Phase 1 schema](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/sql/create_tables.sql); [JDBC driver source and license](https://github.com/hika583/CS166-yliu954-hshim023/blob/main/interface/lib/README.md); [PostgreSQL EXPLAIN documentation](https://www.postgresql.org/docs/17/using-explain.html).

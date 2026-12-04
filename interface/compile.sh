@@ -25,37 +25,19 @@ fi
 
 cd "$SCRIPT_DIR"
 mkdir -p "$BUILD_DIR"
-if [ "${1:-}" = "--setup" ] || [ "${1:-}" = "--access-test" ]; then
-    if [ "$#" -ne 1 ]; then
-        echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2
-        exit 1
-    fi
-    if [ "$1" = "--setup" ]; then
-        "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" GradeDatabase.java AccountSetup.java
-        exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" AccountSetup "$DB_NAME" "$DB_PORT" "$DB_USER"
-    fi
-    "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" GradeDatabase.java AccessIntegrationTest.java
-    exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" AccessIntegrationTest "$DB_NAME" "$DB_PORT" "$DB_USER"
-fi
-if [ "${1:-}" = "--gui" ] || [ "${1:-}" = "--gui-test" ]; then
-    if [ "$#" -ne 1 ]; then
-        echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2
-        exit 1
-    fi
-    if [ "$1" = "--gui-test" ]; then
-        "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" GradeDatabase.java GradeExplorer.java GuiIntegrationTest.java
-        exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" GuiIntegrationTest "$DB_NAME" "$DB_PORT" "$DB_USER"
-    fi
-    "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" GradeDatabase.java GradeExplorer.java
-    exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" GradeExplorer "$DB_NAME" "$DB_PORT" "$DB_USER"
-fi
-if [ "${1:-}" = "--test" ]; then
-    "$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" EmbeddedSQL.java IntegrationTest.java
-    exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" IntegrationTest "$DB_NAME" "$DB_PORT" "$DB_USER"
-fi
-if [ "$#" -ne 0 ]; then
+if [ "$#" -gt 1 ]; then
     echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2
     exit 1
 fi
-"$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" EmbeddedSQL.java
-exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" EmbeddedSQL "$DB_NAME" "$DB_PORT" "$DB_USER"
+TESTS="$SCRIPT_DIR/../tests/java"
+case "${1:-}" in
+    '')            MAIN=EmbeddedSQL; set -- GradeDatabase.java EmbeddedSQL.java ;;
+    --setup)       MAIN=AccountSetup; set -- GradeDatabase.java AccountSetup.java ;;
+    --gui)         MAIN=GradeExplorer; set -- GradeDatabase.java GradeExplorer.java ;;
+    --test)        MAIN=IntegrationTest; set -- GradeDatabase.java EmbeddedSQL.java "$TESTS/IntegrationTest.java" ;;
+    --gui-test)    MAIN=GuiIntegrationTest; set -- GradeDatabase.java GradeExplorer.java "$TESTS/GuiIntegrationTest.java" ;;
+    --access-test) MAIN=AccessIntegrationTest; set -- GradeDatabase.java "$TESTS/AccessIntegrationTest.java" ;;
+    *) echo "Usage: ./compile.sh [--setup|--gui|--test|--gui-test|--access-test]" >&2; exit 1 ;;
+esac
+"$JAVAC_CMD" -encoding UTF-8 -source 8 -target 8 -Xlint:-options -cp "$DRIVER_JAR" -d "$BUILD_DIR" "$@"
+exec "$JAVA_CMD" -cp "$BUILD_DIR:$DRIVER_JAR" "$MAIN" "$DB_NAME" "$DB_PORT" "$DB_USER"

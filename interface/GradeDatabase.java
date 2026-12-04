@@ -301,6 +301,12 @@ public class GradeDatabase implements AutoCloseable {
         return keys.toArray();
     }
 
+    static Field[] keyFields(Entity entity) {
+        List<Field> fields = new ArrayList<>();
+        for (Field field : entity.fields) if (field.key) fields.add(field);
+        return fields.toArray(new Field[0]);
+    }
+
     private int insertRow(Entity entity, Object[] values) throws SQLException {
         String[] placeholders = new String[values.length];
         Arrays.fill(placeholders, "?");
@@ -447,6 +453,12 @@ public class GradeDatabase implements AutoCloseable {
         return query(sql + " ORDER BY " + names(entity, true), values.toArray());
     }
 
+    // Terminal searches supply fixed SQL here; form values remain bound parameters.
+    synchronized Rows staffRead(String sql, Object... values) throws SQLException {
+        requireStaff();
+        return query(sql, values);
+    }
+
     public synchronized String insert(Entity entity, Object[] fullValues) throws SQLException {
         requireStaff();
         Object[] values = validate(entity.fields, fullValues);
@@ -512,7 +524,9 @@ public class GradeDatabase implements AutoCloseable {
 
     public synchronized String delete(Entity entity, Object[] fullValues) throws SQLException {
         requireStaff();
-        Object[] values = validate(entity.fields, fullValues);
+        Object[] suppliedKeys = fullValues != null && fullValues.length == entity.fields.length
+            ? keys(entity, fullValues) : fullValues;
+        Object[] values = validate(keyFields(entity), suppliedKeys);
         if (entity == Entity.DEPARTMENT) {
             Object did = values[0];
             transaction(() -> {
@@ -532,11 +546,11 @@ public class GradeDatabase implements AutoCloseable {
             transaction(() -> {
                 require("SELECT 1 FROM teach WHERE " + SECTION + " FOR UPDATE", "Section does not exist.", section);
                 requireDraft(section);
-                rows[0] = execute("DELETE FROM assignment WHERE " + keyWhere(entity), keys(entity, values));
+                rows[0] = execute("DELETE FROM assignment WHERE " + keyWhere(entity), values);
             });
             return changed(rows[0], "deleted");
         }
-        return changed(execute("DELETE FROM " + entity.table + " WHERE " + keyWhere(entity), keys(entity, values)), "deleted");
+        return changed(execute("DELETE FROM " + entity.table + " WHERE " + keyWhere(entity), values), "deleted");
     }
 
     private void requireDraft(Object[] section) throws SQLException {

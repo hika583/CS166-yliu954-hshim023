@@ -34,8 +34,12 @@ public class IntegrationTest {
             db = verification;
             verifySeed();
             seedVerified = true;
-            app = new EmbeddedSQL(args[0], args[1], args[2], password);
+            app = new EmbeddedSQL(args[0], args[1], args[2]);
             try {
+                try (GradeDatabase accounts = new GradeDatabase(args[0], args[1], args[2])) {
+                    accounts.bootstrapStaff("terminal_test", "Terminal-Test-2026".toCharArray());
+                }
+                app.loginStaff("terminal_test", "Terminal-Test-2026".toCharArray());
                 reports();
                 insertRecords();
                 searches();
@@ -47,6 +51,7 @@ public class IntegrationTest {
             } finally {
                 if (seedVerified) cleanupFixtures();
                 if (app != null) app.cleanup();
+                execute("DELETE FROM app_account WHERE username = ?", "terminal_test");
             }
             verifySeed();
         }
