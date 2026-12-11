@@ -128,7 +128,7 @@ public class AccessIntegrationTest {
             GradeDatabase.Rows grade = app.report(GradeDatabase.Report.CURRENT_GRADE, new Object[] {1, 1001, 1, "2026-Fall", 101});
             number("86", cell(grade, grade.rows.get(0), "current_grade"), "Own current grade");
             GradeDatabase.Rows units = app.report(GradeDatabase.Report.REMAINING_UNITS, new Object[] {101});
-            number("164", cell(units, units.rows.get(0), "remaining_units"), "Own remaining units");
+            number("176", cell(units, units.rows.get(0), "remaining_units"), "Own remaining units");
             GradeDatabase.Rows missing = app.report(GradeDatabase.Report.UNSUBMITTED, new Object[] {101});
             require(missing.rows.size() == 2, "Own missing-work report has two assignments");
         });

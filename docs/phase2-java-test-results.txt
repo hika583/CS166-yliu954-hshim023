@@ -1,7 +1,7 @@
 PASS: assignment average is scoped to a section and term
 PASS: current grade uses only graded assignment weight
 PASS: current grade preserves zero and unknown
-PASS: remaining units uses every enrollment for each student
+PASS: remaining units belongs to the selected student
 PASS: all-department-courses report selects the expected students
 PASS: assignment ranking executes and orders grades descending
 PASS: unsubmitted work includes assignments without result rows
