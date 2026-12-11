@@ -82,7 +82,7 @@ Assignment IDs repeat in other terms, so enter the whole key.
 | --- | --- | --- |
 | Assignment average | Seed section, assignment 1 | 60.00% |
 | Current course grade | Seed section, student 101 | 86.00%; 50 graded weight out of 100 |
-| Remaining units | Student 101, then 106 | 176, then 180 |
+| Remaining units | Student 101, then 106 | 164, then 176 |
 | Every department course | No input | Students 101, 102, 105 |
 | Assignment ordering | Seed section, assignment 1 | 102: 100; 101: 80; 103: 0 |
 | Unsubmitted work | Student 106 | Assignments 1, 2, 3 in the seed section |

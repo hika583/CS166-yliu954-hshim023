@@ -631,8 +631,8 @@ public class GradeDatabase implements AutoCloseable {
             case REMAINING_UNITS:
                 require("SELECT 1 FROM student WHERE sid = ?", "Student does not exist.", values);
                 return query("SELECT S.sid, S.name, GREATEST(S.unitrequirement - COALESCE(("
-                    + "SELECT SUM(C.unit) FROM course C WHERE C.cid IN (SELECT G.cid FROM enrollment_grades G "
-                    + "WHERE G.sid = S.sid AND G.final_grade >= 60)), 0), 0) AS remaining_units FROM student S WHERE S.sid = ?", values);
+                    + "SELECT SUM(C.unit) FROM enroll E JOIN course C ON C.cid = E.cid "
+                    + "WHERE E.sid = S.sid), 0), 0) AS remaining_units FROM student S WHERE S.sid = ?", values);
             case ALL_DEPARTMENT_COURSES:
                 return query("SELECT S.sid, S.name, D.name AS department FROM student S "
                     + "JOIN department D ON D.did = S.dept WHERE NOT EXISTS (SELECT 1 FROM teach T WHERE T.dept = S.dept "
