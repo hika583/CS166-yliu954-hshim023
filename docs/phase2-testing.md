@@ -1,6 +1,6 @@
 # Phase 2 testing
 
-Tested locally on December 4, 2026 with PostgreSQL 17.11, JDK 17, and the
+Tested locally on December 11, 2026 with PostgreSQL 17.11, JDK 17, and the
 bundled JDBC 42.7.15 driver. Java is compiled for Java 8 compatibility.
 
 Run `python3 scripts/test_phase2.py --gui` from a desktop session in the project
@@ -37,9 +37,12 @@ back. The trigger and test records are removed, and all nine seed-table counts
 are checked again after the run.
 
 The sample report checks include assignment average 60%, current grade 86%,
-remaining units 180 for student 106, grade ordering 102/101/103, and three
+remaining units 164 for student 101 and 176 for student 106, grade ordering 102/101/103, and three
 missing submissions for student 106. Assignment IDs are scoped to their section
 and term instead of being averaged across unrelated offerings.
+
+Remaining-units checks cover all six seed students, repeated offerings, ungraded
+enrollments, no enrollments, a zero minimum, and recalculation after deletion.
 
 ## Evidence
 

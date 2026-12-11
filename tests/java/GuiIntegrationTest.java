@@ -159,9 +159,9 @@ public class GuiIntegrationTest {
         });
         test("GUI remaining units uses the chosen student", () -> {
             report(GradeDatabase.Report.REMAINING_UNITS, "106");
-            number("180", cell("reportTable", 0, "remaining_units"), "No completed courses");
+            number("176", cell("reportTable", 0, "remaining_units"), "Ungraded enrollment counts");
             report(GradeDatabase.Report.REMAINING_UNITS, "101");
-            number("176", cell("reportTable", 0, "remaining_units"), "Repeated course counts once");
+            number("164", cell("reportTable", 0, "remaining_units"), "Four enrolled offerings count");
         });
         test("GUI all-department-courses report has the expected students", () -> {
             report(GradeDatabase.Report.ALL_DEPARTMENT_COURSES);

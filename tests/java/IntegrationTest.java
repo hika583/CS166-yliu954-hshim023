@@ -92,13 +92,24 @@ public class IntegrationTest {
             require(unknown.contains("(none)") || unknown.toLowerCase().contains("null") || unknown.toLowerCase().contains("ungraded")
                     || unknown.toLowerCase().contains("unknown"), "No recorded grades must remain unknown");
         });
-        test("remaining units belongs to the selected student", () -> {
-            String out = menu(3, "106");
-            success(out);
-            numericColumn(out, "remaining_units", "180");
-            String completed = menu(3, "101");
-            success(completed);
-            numericColumn(completed, "remaining_units", "176");
+        test("remaining units uses every enrollment for each student", () -> {
+            String[] expected = {"164", "168", "172", "172", "176", "176"};
+            for (int i = 0; i < expected.length; i++) {
+                String out = menu(3, Integer.toString(101 + i));
+                success(out);
+                numericColumn(out, "remaining_units", expected[i]);
+            }
+            try {
+                execute("INSERT INTO student VALUES (?, ?, ?, ?)", 9098, "Units Test", 10, 1);
+                numericColumn(menu(3, "9098"), "remaining_units", "1");
+                execute("INSERT INTO enroll VALUES (?, ?, ?, ?, ?)", 1, 1001, 1, "2026-Fall", 9098);
+                numericColumn(menu(3, "9098"), "remaining_units", "0");
+                execute("DELETE FROM enroll WHERE sid = ?", 9098);
+                numericColumn(menu(3, "9098"), "remaining_units", "1");
+            } finally {
+                execute("DELETE FROM enroll WHERE sid = ?", 9098);
+                execute("DELETE FROM student WHERE sid = ?", 9098);
+            }
         });
         test("all-department-courses report selects the expected students", () -> {
             String out = menu(4);
