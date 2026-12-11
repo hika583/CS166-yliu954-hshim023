@@ -4,11 +4,11 @@
 
 Grade Database
 Yilin Liu and Hikaru Shimada
-December 11, 2026
+December 4, 2026
 
 ## 1. Overview
 
-This project keeps courses, sections, assignments, enrollments, and grades in one PostgreSQL database. Professors can record results and check class performance. Students can check their grades and remaining units based on enrollment.
+This project keeps courses, sections, assignments, enrollments, and grades in one PostgreSQL database. Professors can record results and check class performance. Students can check their grades and remaining graduation units.
 
 The Java application now includes a Swing GUI adapted from the instructor-provided IMDbExplorer.java starter. Records supports insert, search, update, and delete across all nine tables. Reports runs the six project queries. The Lab 6 terminal menu is also available.
 
@@ -70,7 +70,7 @@ The SQL names the student key sid, places term in the section key, and includes 
 
 - A final grade is available only when total weight and graded weight are both 100. Staff can finalize a scheme with assignments totaling exactly 100; assignment changes then require reopening it. Scores can still be entered.
 
-- Remaining units subtract the units of every enrollment from the student’s unit requirement, with a minimum of zero. Repeated offerings and ungraded courses count; this report tracks enrolled units, not earned graduation credit.
+- Remaining units count each distinct completed course once when its final grade is at least 60. This is graduation credit, separate from the standalone Phase 1 GPA example.
 
 ## 4. SQL reports
 
@@ -80,7 +80,7 @@ For the examples below, Fall section K is (1, 1001, 1, 2026-Fall). The examples 
 | --- | --- | --- | --- |
 | 1. Assignment average | AVG across one assignment's results | Fall K, assignment 1 | 60.00% |
 | 2. Current grade | Section/enrollment joins and weighted SUM | Fall K, student 101 | 86.00%; 50 graded weight out of 100 |
-| 3. Remaining units | Subquery, sum of enrolled offering units | Student 106 / 101 | 176 / 164 remaining |
+| 3. Remaining units | Subquery, passed courses, distinct-course units | Student 106 / 101 | 180 / 176 remaining |
 | 4. All department courses | Joins with nested NOT EXISTS for every offered course | No input | Students 101, 102, 105 |
 | 5. Assignment ordering | Student/result join; grade DESC NULLS LAST | Fall K, assignment 1 | 102: 100; 101: 80; 103: 0 |
 | 6. Unsubmitted work | Enrollment/assignment join and result LEFT JOIN | Student 106 | 3 assignments: IDs 1, 2, 3 |
@@ -126,7 +126,7 @@ Both interfaces enforce staff application roles. Keep database owner credentials
 
 ## 7. Testing
 
-Tested locally on December 11, 2026 using PostgreSQL 17.11, JDK 17, and JDBC 42.7.15. Compilation targets Java 8 bytecode; a Java 8 runtime was not tested.
+Tested locally on December 4, 2026 using PostgreSQL 17.11, JDK 17, and JDBC 42.7.15. Compilation targets Java 8 bytecode; a Java 8 runtime was not tested.
 
 python3 scripts/test_phase2.py --gui creates an isolated temporary PostgreSQL server, loads the data, runs the checks, and removes the server. All 42 database checks, 59 terminal checks, 49 GUI checks, and 26 access/finalization checks passed. The index script also succeeded when applied twice.
 

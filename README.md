@@ -130,8 +130,8 @@ then assignment ID or student ID. IDs distinguish people with the same name.
 
 1. Average grade for one assignment in one section/term.
 2. A student's current weighted course grade.
-3. Remaining units: the student’s requirement minus the units of every enrolled
-   offering, including repeated terms and ungraded courses, with a minimum of zero.
+3. Remaining units, counting each completed passing course once (final grade
+   at least 60); incomplete enrollments do not earn units.
 4. Students enrolled in every course offered by their department.
 5. Assignment results ordered by grade, with ungraded results last.
 6. Assignments without a recorded submission, including missing result rows.
